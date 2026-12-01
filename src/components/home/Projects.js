@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Reveal from "@/components/ui/Reveal";
+import SwipeCarousel from "@/components/ui/SwipeCarousel";
 
 const projectsData = [
   {
@@ -64,222 +65,78 @@ const projectsData = [
   },
 ];
 
-function Projects() {
-  const [isVisible, setIsVisible] = useState(false);
-  const [projectVisibility, setProjectVisibility] = useState(
-    new Array(projectsData.length).fill(false),
-  );
-  const sectionRef = useRef(null);
-  const projectRefs = useRef([]);
-
-  useEffect(() => {
-    const sectionObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          // Stagger project animations
-          projectsData.forEach((_, index) => {
-            setTimeout(() => {
-              setProjectVisibility((prev) => {
-                const newState = [...prev];
-                newState[index] = true;
-                return newState;
-              });
-            }, index * 300);
-          });
-        }
-      },
-      { threshold: 0.1 },
-    );
-
-    if (sectionRef.current) {
-      sectionObserver.observe(sectionRef.current);
-    }
-
-    return () => {
-      if (sectionRef.current) sectionObserver.unobserve(sectionRef.current);
-    };
-  }, []);
-
+function ProjectCard({ project }) {
   return (
-    <div
-      ref={sectionRef}
-      className="w-full bg-base-100 py-20 lg:py-32 transition-colors duration-500"
+    <a
+      href={project.link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group flex h-full flex-col overflow-hidden rounded-3xl border border-base-300 bg-base-100 shadow-md transition-all duration-300 hover:-translate-y-1.5 hover:shadow-2xl active:scale-[0.98]"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header Section */}
-        <div
-          className={`text-center mb-16 transition-all duration-700 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-          }`}
-        >
-          <h2 className="text-4xl lg:text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            Our Portfolio
-          </h2>
-          <div className="w-24 h-1 bg-gradient-to-r from-primary to-secondary mx-auto mt-4 rounded-full"></div>
-          <p className="mt-6 text-lg lg:text-xl text-base-content/80 max-w-3xl mx-auto">
-            Explore our latest projects and see how weve helped businesses
-            transform their online presence with custom web solutions.
-          </p>
-        </div>
-
-        {/* Projects Grid */}
-        <div className="space-y-16 lg:space-y-24">
-          {projectsData.map((project, index) => (
-            <div
-              key={index}
-              ref={(el) => (projectRefs.current[index] = el)}
-              className={`group transform transition-all duration-1000 ease-out ${
-                projectVisibility[index]
-                  ? "opacity-100 translate-y-0"
-                  : "opacity-0 translate-y-12"
-              }`}
-              style={{
-                transitionDelay: projectVisibility[index]
-                  ? `${index * 200}ms`
-                  : "0ms",
-              }}
-            >
-              {/* Background Glow Effect */}
-              <div
-                className={`absolute -inset-4 bg-gradient-to-r ${project.gradient} rounded-3xl blur opacity-0 group-hover:opacity-20 transition duration-500`}
-              ></div>
-
-              <div
-                className={`relative card bg-base-100 shadow-xl border border-base-300 hover:shadow-2xl transition-all duration-500 group-hover:-translate-y-2 ${
-                  index % 2 === 1 ? "lg:flex-row-reverse" : ""
-                }`}
-              >
-                <div className="hero-content flex-col lg:flex-row p-6 lg:p-8 max-w-none">
-                  {/* Image Section */}
-                  <div
-                    className={`relative flex-1 transform transition-all duration-700 ${
-                      projectVisibility[index]
-                        ? "scale-100 opacity-100"
-                        : "scale-95 opacity-0"
-                    }`}
-                  >
-                    <div className="relative overflow-hidden rounded-2xl shadow-2xl group-hover:shadow-3xl transition-all duration-500">
-                      <img
-                        alt={project.title}
-                        src={project.img}
-                        className="w-full h-64 lg:h-80 object-cover transform group-hover:scale-105 transition duration-700"
-                      />
-                      {/* Overlay on hover */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-base-100/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-6">
-                        <span className="badge badge-lg badge-primary text-primary-content font-semibold px-4 py-2">
-                          Live Preview
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Floating Technologies */}
-                    <div className="flex flex-wrap gap-2 mt-4 justify-center">
-                      {project.technologies.map((tech, techIndex) => (
-                        <span
-                          key={techIndex}
-                          className="badge badge-outline badge-sm transform group-hover:scale-105 transition-all duration-300"
-                          style={{ transitionDelay: `${techIndex * 100}ms` }}
-                        >
-                          {tech}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Content Section */}
-                  <div
-                    className={`flex-1 text-center lg:text-left lg:pl-8 lg:pr-8 transition-all duration-700 ${
-                      projectVisibility[index]
-                        ? "translate-x-0 opacity-100"
-                        : index % 2 === 0
-                          ? "translate-x-10 opacity-0"
-                          : "-translate-x-10 opacity-0"
-                    }`}
-                  >
-                    {/* Category Badge */}
-                    <div className="inline-flex items-center px-3 py-1 rounded-full bg-base-200 text-base-content/70 text-sm font-medium mb-4">
-                      <span className="w-2 h-2 bg-primary rounded-full mr-2"></span>
-                      {project.category}
-                    </div>
-
-                    {/* Title */}
-                    <h3 className="text-2xl lg:text-3xl font-bold text-base-content mb-4 group-hover:text-primary transition-colors duration-300">
-                      {project.title}
-                    </h3>
-
-                    {/* Description */}
-                    <p className="text-base-content/80 leading-relaxed mb-6 text-lg">
-                      {project.description}
-                    </p>
-
-                    {/* CTA Button */}
-                    <Link
-                      href={project.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-block"
-                    >
-                      <button className="btn btn-primary btn-lg px-8 font-semibold hover-glow transform hover:scale-105 transition-all duration-300 group/btn">
-                        <span>View Live Project</span>
-                        <svg
-                          className="w-5 h-5 ml-2 transform group-hover/btn:translate-x-1 transition-transform duration-300"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                          />
-                        </svg>
-                      </button>
-                    </Link>
-
-                    {/* View Counter (Simulated) */}
-                    {/* <div className="flex items-center justify-center lg:justify-start gap-2 mt-4 text-base-content/60 text-sm">
-                      <span>👁️</span>
-                      <span>{Math.floor(Math.random() * 500) + 200} views</span>
-                    </div> */}
-                  </div>
-                </div>
-              </div>
-            </div>
+      <div className="relative aspect-[16/10] overflow-hidden bg-base-200">
+        <img
+          src={`/${project.img}`}
+          alt={`${project.title} website`}
+          loading="lazy"
+          className="h-full w-full object-cover object-top transition-transform duration-700 group-hover:scale-110"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/0 to-transparent opacity-80" />
+        <span className="absolute left-3 top-3 rounded-full bg-base-100/90 px-3 py-1 text-xs font-semibold text-base-content backdrop-blur">
+          {project.category}
+        </span>
+        <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-bold text-primary-content shadow-lg transition-transform duration-300 group-hover:scale-105">
+          View live
+          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M17 7H8M17 7v9" />
+          </svg>
+        </span>
+      </div>
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="text-xl font-bold text-base-content transition-colors group-hover:text-primary">
+          {project.title}
+        </h3>
+        <p className="mt-2 line-clamp-3 text-[15px] leading-relaxed text-base-content/70">
+          {project.description}
+        </p>
+        <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
+          {project.technologies.map((tech) => (
+            <span key={tech} className="rounded-full bg-base-200 px-2.5 py-1 text-xs font-medium text-base-content/70">
+              {tech}
+            </span>
           ))}
         </div>
-
-        {/* Bottom CTA */}
-        <div
-          className={`text-center mt-16 transition-all duration-700 delay-1000 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-          }`}
-        >
-          <div className="bg-gradient-to-r from-base-200 to-base-300 rounded-2xl p-8 border border-base-300 max-w-4xl mx-auto">
-            <h3 className="text-2xl lg:text-3xl font-bold text-base-content mb-4">
-              Ready to Start Your Project?
-            </h3>
-            <p className="text-base-content/70 text-lg mb-6 max-w-2xl mx-auto">
-              Lets create something amazing together. Your project could be
-              featured here next!
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <Link href="/contact-us">
-                <button className="btn btn-primary btn-lg px-8 text-lg font-semibold hover-glow transform hover:scale-105 transition-all duration-300">
-                  Start Your Project
-                </button>
-              </Link>
-              <Link href="/portfolio">
-                <button className="btn btn-outline btn-primary btn-lg px-8 text-lg font-semibold hover:bg-primary hover:text-primary-content transition-all duration-300">
-                  View More Work
-                </button>
-              </Link>
-            </div>
-          </div>
-        </div>
       </div>
-    </div>
+    </a>
+  );
+}
+
+function Projects() {
+  return (
+    <section id="work" className="scroll-mt-20 bg-base-100 py-20 lg:py-28">
+      <div className="mx-auto max-w-6xl px-5">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <span className="section-eyebrow">Our work</span>
+          <h2 className="section-title">Real websites for real businesses</h2>
+          <p className="mt-4 text-lg text-base-content/70">
+            <span className="lg:hidden">Swipe to explore. </span>Tap any project to open the live site.
+          </p>
+        </Reveal>
+
+        <Reveal delay={150} className="mt-10">
+          <SwipeCarousel label="Portfolio projects">
+            {projectsData.map((project) => (
+              <ProjectCard key={project.title} project={project} />
+            ))}
+          </SwipeCarousel>
+        </Reveal>
+
+        <Reveal className="mt-10 text-center">
+          <Link href="/contact-us" className="btn btn-primary btn-lg rounded-2xl px-8 shadow-lg shadow-primary/30 shine active:scale-95">
+            I want a site like this
+          </Link>
+        </Reveal>
+      </div>
+    </section>
   );
 }
 

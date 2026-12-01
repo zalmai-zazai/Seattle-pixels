@@ -133,7 +133,7 @@ function OurProcess() {
             >
               {/* Background Glow Effect */}
               <div
-                className={`absolute -inset-4 bg-gradient-to-r ${feature.gradient} rounded-2xl blur opacity-0 group-hover:opacity-20 transition duration-500`}
+                className={`pointer-events-none absolute -inset-4 bg-gradient-to-r ${feature.gradient} rounded-2xl blur opacity-0 group-hover:opacity-20 transition duration-500`}
               ></div>
 
               <div className="relative card bg-base-100 shadow-xl border border-base-300 hover:shadow-2xl hover:border-primary/20 transition-all duration-500 group-hover:-translate-y-2 h-full">

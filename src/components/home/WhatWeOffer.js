@@ -102,7 +102,7 @@ function WhatWeOffer({ title, leftText, showHeading }) {
             >
               <div className="relative group">
                 {/* Animated background glow */}
-                <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
+                <div className="pointer-events-none absolute -inset-4 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
 
                 {/* Main image container */}
                 <div className="relative bg-base-100 rounded-2xl p-8 shadow-2xl border border-base-300 group-hover:shadow-3xl transition-all duration-500 group-hover:-translate-y-2">
@@ -226,7 +226,7 @@ function WhatWeOffer({ title, leftText, showHeading }) {
               }`}
             >
               <div className="relative group">
-                <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
+                <div className="pointer-events-none absolute -inset-4 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
                 <div className="relative">
                   <FeatureImageContainer imageUrl="zazai.jpg" />
                 </div>

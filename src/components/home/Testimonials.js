@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import Reveal from "@/components/ui/Reveal";
+import SwipeCarousel from "@/components/ui/SwipeCarousel";
+import CountUp from "@/components/ui/CountUp";
 
 const testimonialsData = [
   {
@@ -30,195 +32,68 @@ const testimonialsData = [
   },
 ];
 
-function Testimonials() {
-  const [isVisible, setIsVisible] = useState(false);
-  const [cardVisibility, setCardVisibility] = useState(
-    new Array(testimonialsData.length).fill(false)
-  );
-  const sectionRef = useRef(null);
-  const cardRefs = useRef([]);
-
-  useEffect(() => {
-    const sectionObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          // Stagger card animations
-          setTimeout(() => setCardVisibility([true, false, false]), 200);
-          setTimeout(() => setCardVisibility([true, true, false]), 400);
-          setTimeout(() => setCardVisibility([true, true, true]), 600);
-        }
-      },
-      { threshold: 0.2 }
-    );
-
-    if (sectionRef.current) {
-      sectionObserver.observe(sectionRef.current);
-    }
-
-    return () => {
-      if (sectionRef.current) sectionObserver.unobserve(sectionRef.current);
-    };
-  }, []);
-
-  const renderStars = (rating) => {
-    return Array.from({ length: 5 }, (_, i) => (
-      <span key={i} className="text-yellow-400 text-lg">
-        {i < rating ? "★" : "☆"}
-      </span>
-    ));
-  };
-
+function TestimonialCard({ t }) {
   return (
-    <div
-      ref={sectionRef}
-      className="w-full bg-base-100 py-20 lg:py-32 transition-colors duration-500"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header Section */}
-        <div
-          className={`text-center mb-16 transition-all duration-700 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-          }`}
-        >
-          <h2 className="text-4xl lg:text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            What Our Clients Say
-          </h2>
-          <div className="w-24 h-1 bg-gradient-to-r from-primary to-secondary mx-auto mt-4 rounded-full"></div>
-          <p className="mt-6 text-lg lg:text-xl text-base-content/80 max-w-2xl mx-auto">
-            Dont just take our word for it. Here ss what our clients have to say
-            about their experience with Seattle Pixels.
-          </p>
-        </div>
-
-        {/* Testimonials Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12">
-          {testimonialsData.map((testimonial, index) => (
-            <div
-              key={index}
-              ref={(el) => (cardRefs.current[index] = el)}
-              className={`group transform transition-all duration-700 ease-out ${
-                cardVisibility[index]
-                  ? "opacity-100 translate-y-0 scale-100"
-                  : "opacity-0 translate-y-12 scale-95"
-              }`}
-              style={{
-                transitionDelay: cardVisibility[index]
-                  ? `${index * 200}ms`
-                  : "0ms",
-              }}
-            >
-              {/* Background Glow Effect */}
-              <div
-                className={`absolute -inset-4 bg-gradient-to-r ${testimonial.gradient} rounded-2xl blur opacity-0 group-hover:opacity-20 transition duration-500 group-hover:duration-200`}
-              ></div>
-
-              <div className="relative card bg-base-100 shadow-xl border border-base-300 hover:shadow-2xl hover:border-primary/20 transition-all duration-500 group-hover:-translate-y-2 h-full">
-                <div className="card-body p-6 lg:p-8">
-                  {/* Quote Icon */}
-                  <div className="text-right mb-4">
-                    <span className="text-4xl opacity-20 transform group-hover:scale-110 transition-transform duration-300">
-                      {`"`}
-                    </span>
-                  </div>
-
-                  {/* Rating Stars */}
-                  <div className="flex justify-center mb-4">
-                    {renderStars(testimonial.rating)}
-                  </div>
-
-                  {/* Testimonial Text */}
-                  <p className="text-base-content/80 text-center leading-relaxed italic mb-6 flex-grow">
-                    {testimonial.text}
-                  </p>
-
-                  {/* Client Info */}
-                  <div className="flex items-center justify-center space-x-4 mt-auto">
-                    <div className="relative">
-                      <div
-                        className={`absolute -inset-1 bg-gradient-to-r ${testimonial.gradient} rounded-full blur opacity-0 group-hover:opacity-30 transition duration-300`}
-                      ></div>
-                      <img
-                        className="relative w-14 h-14 rounded-full object-cover border-2 border-base-300 group-hover:border-primary/50 transition-colors duration-300"
-                        src={testimonial.profilePic}
-                        alt={testimonial.name}
-                      />
-                    </div>
-                    <div className="text-left">
-                      <h4 className="font-bold text-base-content">
-                        {testimonial.name}
-                      </h4>
-                      <p className="text-base-content/60 text-sm">
-                        {testimonial.role}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Hover Indicator */}
-                  <div className="mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                    <div
-                      className={`w-8 h-1 bg-gradient-to-r ${testimonial.gradient} rounded-full mx-auto`}
-                    ></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Bottom CTA */}
-        <div
-          className={`text-center mt-16 transition-all duration-700 delay-800 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-          }`}
-        >
-          <div className="bg-gradient-to-r from-base-200 to-base-300 rounded-2xl p-8 border border-base-300 max-w-2xl mx-auto">
-            <h3 className="text-2xl lg:text-3xl font-bold text-base-content mb-4">
-              Ready to Join Our Happy Clients?
-            </h3>
-            <p className="text-base-content/70 text-lg mb-6">
-              Lets create your success story together.
-            </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <a
-                href={"/contact-us"}
-                className="btn btn-primary btn-lg px-8 text-lg font-semibold hover-glow transform hover:scale-105 transition-all duration-300"
-              >
-                Start Your Project
-              </a>
-              <a
-                href="/portfolio"
-                className="btn btn-outline btn-primary btn-lg px-8 text-lg font-semibold hover:bg-primary hover:text-primary-content transition-all duration-300"
-              >
-                View Portfolio
-              </a>
-            </div>
-          </div>
-        </div>
-
-        {/* Trust Badges */}
-        <div
-          className={`flex flex-wrap justify-center items-center gap-8 mt-12 transition-all duration-700 delay-1000 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-          }`}
-        >
-          <div className="text-center">
-            <div className="text-2xl font-bold text-primary">50+</div>
-            <div className="text-sm text-base-content/70">Happy Clients</div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-secondary">100%</div>
-            <div className="text-sm text-base-content/70">
-              Satisfaction Rate
-            </div>
-          </div>
-          <div className="text-center">
-            <div className="text-2xl font-bold text-accent">5.0</div>
-            <div className="text-sm text-base-content/70">Average Rating</div>
-          </div>
-        </div>
+    <figure className="relative flex h-full flex-col rounded-3xl border border-base-300 bg-base-100 p-6 shadow-md transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+      <svg className="absolute right-5 top-5 h-10 w-10 text-primary/10" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9.983 3v7.391c0 5.704-3.731 9.57-8.983 10.609l-.995-2.151c2.432-.917 3.995-3.638 3.995-5.849h-4v-10h9.983zm14.017 0v7.391c0 5.704-3.748 9.571-9 10.609l-.996-2.151c2.433-.917 3.996-3.638 3.996-5.849h-3.983v-10h9.983z" />
+      </svg>
+      <div className="text-lg tracking-wider text-warning" aria-label={`${t.rating} out of 5 stars`}>
+        {"★".repeat(t.rating)}
       </div>
-    </div>
+      <blockquote className="mt-3 flex-1 text-[15px] leading-relaxed text-base-content/80">
+        &ldquo;{t.text}&rdquo;
+      </blockquote>
+      <figcaption className="mt-5 flex items-center gap-3 border-t border-base-300 pt-4">
+        <span className={`grid h-11 w-11 place-items-center rounded-full bg-gradient-to-br ${t.gradient} text-lg font-bold text-white shadow`}>
+          {t.name.charAt(0)}
+        </span>
+        <div>
+          <div className="font-bold text-base-content">{t.name}</div>
+          <div className="text-sm text-base-content/60">{t.role}</div>
+        </div>
+      </figcaption>
+    </figure>
+  );
+}
+
+function Testimonials() {
+  return (
+    <section className="relative overflow-hidden bg-base-200/60 py-20 lg:py-28">
+      <div className="absolute -right-32 top-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
+      <div className="relative mx-auto max-w-6xl px-5">
+        <Reveal className="mx-auto max-w-2xl text-center">
+          <span className="section-eyebrow">Reviews</span>
+          <h2 className="section-title">What our clients say</h2>
+          <p className="mt-4 text-lg text-base-content/70">
+            Don&apos;t just take our word for it.
+          </p>
+        </Reveal>
+
+        <Reveal delay={150} className="mt-10">
+          <SwipeCarousel label="Client reviews" autoPlay={5000}>
+            {testimonialsData.map((t) => (
+              <TestimonialCard key={t.name} t={t} />
+            ))}
+          </SwipeCarousel>
+        </Reveal>
+
+        <Reveal className="mx-auto mt-12 grid max-w-3xl grid-cols-3 gap-4 text-center">
+          <div>
+            <div className="text-3xl font-extrabold text-primary"><CountUp end={50} suffix="+" /></div>
+            <div className="text-sm text-base-content/60">Happy clients</div>
+          </div>
+          <div>
+            <div className="text-3xl font-extrabold text-primary"><CountUp end={100} suffix="%" /></div>
+            <div className="text-sm text-base-content/60">Satisfaction</div>
+          </div>
+          <div>
+            <div className="text-3xl font-extrabold text-primary"><CountUp end={5} decimals={1} /></div>
+            <div className="text-sm text-base-content/60">Average rating</div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
   );
 }
 

@@ -114,7 +114,7 @@ export default function Page() {
             >
               <div className="relative group">
                 {/* Background Glow */}
-                <div className="absolute -inset-4 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
+                <div className="pointer-events-none absolute -inset-4 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
 
                 <div className="relative bg-base-100 rounded-2xl shadow-2xl border border-base-300 hover:shadow-3xl transition-all duration-500 group-hover:-translate-y-2">
                   <div className="p-6 lg:p-8">

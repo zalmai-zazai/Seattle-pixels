@@ -1,16 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import PageMetaTags from "@/containers/PageMetaTags";
 import Banner from "@/components/home/Banner";
 import WhatWeDo from "@/components/home/WhatWeDo";
-import WhatWeOffer from "@/components/home/WhatWeOffer";
+import HowItWorks from "@/components/home/HowItWorks";
 import Testimonials from "@/components/home/Testimonials";
 import Pricing from "@/components/home/Pricing";
 import Projects from "@/components/home/Projects";
 import CTA2 from "@/components/home/CTA2";
 
 export default function Home() {
-  const [isLoading, setIsLoading] = useState(true);
-
   useEffect(() => {
     if (typeof window !== "undefined") {
       // Load chat script after page is interactive
@@ -21,23 +19,7 @@ export default function Home() {
         document.body.appendChild(script);
       }, 2000);
     }
-
-    // Mark page as loaded after a short delay
-    setTimeout(() => {
-      setIsLoading(false);
-    }, 500);
   }, []);
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="loading loading-spinner loading-lg text-primary mb-4"></div>
-          <p className="text-base-content/70">Loading Seattle Pixels...</p>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <>
@@ -59,20 +41,13 @@ export default function Home() {
         />
       </div>
 
-      <div className="scroll-smooth">
-        {/* Remove all animation wrapper classes - just render components directly */}
-        <Banner />
-        <WhatWeDo />
-        <WhatWeOffer
-          showHeading={true}
-          title="Custom Web Solutions for Your Business"
-          leftText="Get a completely tailored website package designed specifically for your business needs. We handle everything from design and development to hosting and ongoing support, ensuring your online presence drives real results."
-        />
-        <Testimonials />
-        <Pricing />
-        <Projects />
-        <CTA2 />
-      </div>
+      <Banner />
+      <HowItWorks />
+      <WhatWeDo />
+      <Projects />
+      <Testimonials />
+      <Pricing />
+      <CTA2 />
     </>
   );
 }

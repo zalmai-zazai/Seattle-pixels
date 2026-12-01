@@ -110,7 +110,7 @@ function PricingPlans() {
           >
             {/* Background Glow */}
             <div
-              className={`absolute -inset-4 bg-gradient-to-r ${pkg.gradient} rounded-2xl blur opacity-0 group-hover:opacity-20 transition duration-500`}
+              className={`pointer-events-none absolute -inset-4 bg-gradient-to-r ${pkg.gradient} rounded-2xl blur opacity-0 group-hover:opacity-20 transition duration-500`}
             ></div>
 
             <div
