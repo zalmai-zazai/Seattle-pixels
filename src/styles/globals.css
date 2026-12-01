@@ -2,54 +2,140 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Fix double scrolling issue */
-/* html,
+/* ---------- Base ---------- */
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   overflow-x: hidden;
-  max-width: 100%;
-} */
-
-/* Remove any horizontal scrolling */
-* {
-  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Ensure no element creates its own scroll context */
-.min-h-screen {
-  overflow: visible !important;
+/*
+ * Note: earlier versions of this file forced `touch-action: pan-y` on every
+ * element and `pointer-events: none` on every .fixed/.absolute element.
+ * That blocked horizontal swiping (carousels), pinch-zoom and taps on
+ * overlays, so it has been removed.
+ */
+
+/* ---------- Reusable components ---------- */
+@layer components {
+  .section-eyebrow {
+    @apply inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-widest text-primary;
+  }
+
+  .section-title {
+    @apply mt-3 text-3xl font-extrabold leading-tight tracking-tight text-base-content sm:text-4xl lg:text-5xl;
+  }
+
+  /* Small floating label used in the hero */
+  .chip {
+    @apply flex items-center gap-1.5 rounded-full border border-base-300 bg-base-100/90 px-3 py-1.5 text-xs font-semibold text-base-content shadow-lg backdrop-blur sm:text-sm;
+  }
+
+  /* Animated underline for desktop nav links */
+  .nav-underline::after {
+    content: "";
+    @apply absolute bottom-1 left-4 right-4 h-0.5 origin-left scale-x-0 rounded-full bg-primary transition-transform duration-300;
+  }
+  .nav-underline:hover::after,
+  .nav-underline.is-active::after {
+    @apply scale-x-100;
+  }
+
+  /* Light sweep across buttons */
+  .shine {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .shine::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+    transform: translateX(-120%);
+    animation: shine 3.5s ease-in-out infinite;
+  }
+
+  /* Mouse-follow glow on cards */
+  .spotlight-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    background: radial-gradient(
+      320px circle at var(--x, 50%) var(--y, 50%),
+      hsl(var(--p) / 0.12),
+      transparent 60%
+    );
+  }
+  .spotlight-card:hover::before {
+    opacity: 1;
+  }
+
+  /* Subtle dotted grid background */
+  .hero-grid {
+    background-image: radial-gradient(hsl(var(--bc) / 0.12) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+  }
+
+  /* Slowly shifting brand gradient */
+  .animated-gradient {
+    background: linear-gradient(120deg, #2563eb, #6366f1, #8b5cf6, #2563eb);
+    background-size: 300% 300%;
+    animation: gradient-shift 10s ease infinite;
+  }
 }
 
-/* Fix for any container that might be creating scroll */
-.container,
-.max-w-6xl,
-.max-w-7xl,
-.max-w-screen-xl {
-  overflow: visible !important;
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
-/* Force scrollable on all elements */
-* {
-  touch-action: pan-y !important;
+@keyframes shine {
+  0%, 60% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
 }
 
-/* Ensure body allows scrolling */
-/* Fix touch scrolling issues */
-html,
-body {
-  touch-action: pan-y;
-  overscroll-behavior-y: none;
-  -webkit-overflow-scrolling: touch;
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
-/* Ensure no element blocks scrolling */
-
-/* Fix for any overlay elements that might block scroll */
-.fixed,
-.absolute {
-  pointer-events: none !important;
+/* Lift the chat bubble above the sticky mobile action bar */
+@media (max-width: 767px) {
+  #tidio-chat-iframe {
+    bottom: 84px !important;
+  }
 }
 
-.fixed > *,
-.absolute > * {
-  pointer-events: auto !important;
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

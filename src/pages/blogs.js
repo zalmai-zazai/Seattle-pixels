@@ -154,7 +154,7 @@ function Design() {
             >
               {/* Background Glow */}
               <div
-                className={`absolute -inset-4 bg-gradient-to-r ${section.gradient} rounded-3xl blur opacity-0 group-hover:opacity-20 transition duration-500`}
+                className={`pointer-events-none absolute -inset-4 bg-gradient-to-r ${section.gradient} rounded-3xl blur opacity-0 group-hover:opacity-20 transition duration-500`}
               ></div>
 
               <div
@@ -171,7 +171,7 @@ function Design() {
                   }`}
                 >
                   <div className="relative group">
-                    <div className="absolute -inset-4 bg-gradient-to-r from-base-200 to-base-300 rounded-2xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
+                    <div className="pointer-events-none absolute -inset-4 bg-gradient-to-r from-base-200 to-base-300 rounded-2xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
                     <img
                       src={section.image}
                       alt={section.title}
