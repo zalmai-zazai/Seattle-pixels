@@ -20,6 +20,19 @@ body {
  * overlays, so it has been removed.
  */
 
+/* ---------- Logo: white text version in dark mode ---------- */
+.logo-dark {
+  display: none;
+}
+[data-theme="seattle-dark"] .logo-light,
+[data-theme="dark"] .logo-light {
+  display: none;
+}
+[data-theme="seattle-dark"] .logo-dark,
+[data-theme="dark"] .logo-dark {
+  display: block;
+}
+
 /* ---------- Reusable components ---------- */
 @layer components {
   .section-eyebrow {
@@ -90,7 +103,7 @@ body {
 
   /* Slowly shifting brand gradient */
   .animated-gradient {
-    background: linear-gradient(120deg, #2563eb, #6366f1, #8b5cf6, #2563eb);
+    background: linear-gradient(120deg, #1e40af, #2563eb, #0ea5e9, #1e40af);
     background-size: 300% 300%;
     animation: gradient-shift 10s ease infinite;
   }
@@ -117,8 +130,9 @@ body {
 
 /* Lift the chat bubble above the sticky mobile action bar */
 @media (max-width: 767px) {
-  #tidio-chat-iframe {
+  #tidio-chat {
     bottom: 84px !important;
+    height: calc(100% - 84px) !important;
   }
 }
 
@@ -138,4 +152,9 @@ body {
     opacity: 1 !important;
     transform: none !important;
   }
+}
+
+/* Make the date picker input full width like the other fields */
+.react-datepicker-wrapper {
+  width: 100%;
 }

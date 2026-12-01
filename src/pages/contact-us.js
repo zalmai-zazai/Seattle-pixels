@@ -1,276 +1,178 @@
-import { useEffect, useRef, useState } from "react";
-import AppointmentForm from "@/components/account/AppointmentForm";
-import AppointmentList from "@/components/account/AppointmentList";
-import InnerPageContainer from "@/components/common/InnerPageContainer";
-import OurProcess from "@/components/home/OurProcess";
-import PageMetaTags from "@/containers/PageMetaTags";
-import { addAppointment, sayHello } from "@/lib/action";
 import Link from "next/link";
+import AppointmentForm from "@/components/account/AppointmentForm";
+import PageMetaTags from "@/containers/PageMetaTags";
+import Reveal from "@/components/ui/Reveal";
+import { PHONE_DISPLAY, PHONE_HREF } from "@/utils/siteConfig";
+
+const EMAIL = "pixelsseattle@gmail.com";
+const SMS_HREF = "sms:+12066706888";
+
+const QUICK_ACTIONS = [
+  {
+    icon: "call",
+    title: "Call us",
+    value: PHONE_DISPLAY,
+    note: "Talk to the developer directly",
+    href: PHONE_HREF,
+    color: "from-blue-600 to-sky-500",
+  },
+  {
+    icon: "sms",
+    title: "Send a text",
+    value: PHONE_DISPLAY,
+    note: "Quick questions? Just text",
+    href: SMS_HREF,
+    color: "from-sky-500 to-cyan-400",
+  },
+  {
+    icon: "mail",
+    title: "Email us",
+    value: EMAIL,
+    note: "We reply within 24 hours",
+    href: `mailto:${EMAIL}`,
+    color: "from-indigo-600 to-blue-500",
+  },
+];
+
+const NEXT_STEPS = [
+  { icon: "event_available", title: "You pick a time", text: "Choose a time that works for you, any weekday from 9 AM to 5 PM." },
+  { icon: "forum", title: "We talk (free)", text: "A short, friendly call about your business and what you need." },
+  { icon: "request_quote", title: "You get a quote", text: "A clear price and plan. No pressure, no obligation." },
+];
 
 export default function Page() {
-  const [isVisible, setIsVisible] = useState(false);
-  const [sectionVisibility, setSectionVisibility] = useState({
-    contact: false,
-    form: false,
-  });
-
-  const sectionRef = useRef(null);
-  const contactRef = useRef(null);
-  const appointmentRef = useRef(null);
-
-  useEffect(() => {
-    const sectionObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          // Stagger animations
-          setTimeout(
-            () => setSectionVisibility((prev) => ({ ...prev, contact: true })),
-            300
-          );
-          setTimeout(
-            () => setSectionVisibility((prev) => ({ ...prev, form: true })),
-            600
-          );
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    if (sectionRef.current) {
-      sectionObserver.observe(sectionRef.current);
-    }
-
-    return () => {
-      if (sectionRef.current) sectionObserver.unobserve(sectionRef.current);
-    };
-  }, []);
-
-  const contactInfo = [
-    {
-      icon: "📞",
-      title: "Phone",
-      content: " (206) 670-6888",
-      description: "Call or text us directly",
-      gradient: "from-blue-500 to-cyan-500",
-    },
-    {
-      icon: "✉️",
-      title: "Email",
-      content: "pixelsseattle@gmail.com",
-      description: "We respond within 24 hours",
-      gradient: "from-purple-500 to-pink-500",
-    },
-    {
-      icon: "📍",
-      title: "Service Area",
-      content: "All states of USA",
-      description: "Serving businesses nationwide",
-      gradient: "from-orange-500 to-amber-500",
-    },
-  ];
-
   return (
     <>
       <PageMetaTags
         title="Contact Us - Seattle Pixels Web Design"
-        description="Get in touch with Seattle Pixels for custom web design solutions. Call (206) 670-6888 or book a free consultation today."
+        description={`Get in touch with Seattle Pixels for custom web design solutions. Call ${PHONE_DISPLAY} or book a free consultation today.`}
         url="/contact-us"
       />
 
-      <div
-        ref={sectionRef}
-        className="min-h-screen bg-base-100 transition-colors duration-500"
-      >
-        {/* Hero Header */}
-        <div
-          className={`max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 lg:pt-28 transition-all duration-700 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-          }`}
-        >
-          <div className="text-center mb-12">
-            <h1 className="text-4xl lg:text-6xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-              Contact Us
-            </h1>
-            <div className="w-24 h-1 bg-gradient-to-r from-primary to-secondary mx-auto mt-4 rounded-full"></div>
-            <p className="mt-6 text-lg lg:text-xl text-base-content/80 max-w-2xl mx-auto">
-              Ready to transform your online presence? Lets discuss your project
-              and create something amazing together.
-            </p>
+      <div className="relative isolate overflow-hidden bg-base-100">
+        {/* Background */}
+        <div className="absolute inset-x-0 top-0 -z-10 h-[520px] bg-gradient-to-b from-base-200 to-base-100" aria-hidden="true" />
+        <div className="hero-grid absolute inset-x-0 top-0 -z-10 h-[520px] opacity-60" aria-hidden="true" />
+        <div className="pointer-events-none absolute -right-24 -top-10 -z-10 h-72 w-72 rounded-full bg-primary/20 blur-3xl animate-blob" aria-hidden="true" />
+        <div className="pointer-events-none absolute -left-24 top-48 -z-10 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl animate-blob [animation-delay:4s]" aria-hidden="true" />
+
+        {/* Header */}
+        <section className="mx-auto max-w-6xl px-5 pb-10 pt-10 text-center lg:pt-16">
+          <div className="animate-enter inline-flex items-center gap-2 rounded-full border border-success/30 bg-success/10 px-4 py-1.5 text-sm font-semibold text-success">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-success" />
+            </span>
+            We reply within 24 hours
           </div>
-        </div>
+          <h1 className="animate-enter [animation-delay:100ms] mt-5 text-4xl font-extrabold leading-tight tracking-tight text-base-content sm:text-6xl">
+            Let&apos;s talk about{" "}
+            <span className="bg-gradient-to-r from-primary to-sky-500 bg-clip-text text-transparent">
+              your website
+            </span>
+          </h1>
+          <p className="animate-enter [animation-delay:200ms] mx-auto mt-4 max-w-xl text-lg text-base-content/70">
+            Call, text, email or book a free consultation below. You&apos;ll always
+            talk to the developer, never a bot.
+          </p>
+        </section>
 
-        {/* Main Content */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 lg:pb-28">
-          <div className="grid lg:grid-cols-2 gap-8 lg:gap-12">
-            {/* Appointment Form */}
-            <div
-              ref={appointmentRef}
-              className={`transform transition-all duration-700 delay-300 ${
-                sectionVisibility.form
-                  ? "opacity-100 translate-x-0 scale-100"
-                  : "opacity-0 translate-x-10 scale-95"
-              }`}
-            >
-              <div className="relative group">
-                {/* Background Glow */}
-                <div className="pointer-events-none absolute -inset-4 bg-gradient-to-r from-primary/20 to-secondary/20 rounded-3xl blur opacity-0 group-hover:opacity-100 transition duration-500"></div>
+        {/* Quick actions */}
+        <section className="mx-auto max-w-6xl px-5">
+          <div className="grid gap-3 sm:grid-cols-3 sm:gap-5">
+            {QUICK_ACTIONS.map((a, i) => (
+              <Reveal key={a.title} delay={i * 100}>
+                <a
+                  href={a.href}
+                  className="group flex h-full items-center gap-4 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl active:scale-[0.98] sm:flex-col sm:items-start sm:p-6"
+                >
+                  <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br ${a.color} text-white shadow-md transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6`}>
+                    <span className="material-symbols-outlined">{a.icon}</span>
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-base-content/60">{a.title}</span>
+                    <span className="block truncate text-lg font-bold text-base-content group-hover:text-primary">
+                      {a.value}
+                    </span>
+                    <span className="block text-sm text-base-content/60">{a.note}</span>
+                  </span>
+                  <svg className="h-5 w-5 shrink-0 text-base-content/30 transition-all group-hover:translate-x-1 group-hover:text-primary sm:hidden" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                  </svg>
+                </a>
+              </Reveal>
+            ))}
+          </div>
+        </section>
 
-                <div className="relative bg-base-100 rounded-2xl shadow-2xl border border-base-300 hover:shadow-3xl transition-all duration-500 group-hover:-translate-y-2">
-                  <div className="p-6 lg:p-8">
-                    <div className="text-center mb-8">
-                      <h2 className="text-2xl lg:text-3xl font-bold text-base-content mb-2">
-                        Book a Free Consultation
-                      </h2>
-                      <p className="text-base-content/70">
-                        Lets discuss your project and explore how we can help
-                        your business grow online.
-                      </p>
-                    </div>
-
-                    {/* Form Container */}
-                    <div className="transform transition-all duration-500 group-hover:scale-105">
-                      <AppointmentForm />
-                    </div>
-
-                    {/* Form Benefits */}
-                    <div className="mt-6 space-y-3 text-sm text-base-content/70">
-                      <div className="flex items-center space-x-2">
-                        <span className="text-green-500">✓</span>
-                        <span>No obligation - free consultation</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-green-500">✓</span>
-                        <span>Get a custom quote for your project</span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-green-500">✓</span>
-                        <span>Professional advice tailored to your needs</span>
-                      </div>
-                    </div>
-                  </div>
+        {/* Form + what happens next */}
+        <section id="book" className="mx-auto grid max-w-6xl scroll-mt-24 gap-8 px-5 py-14 lg:grid-cols-5 lg:gap-12 lg:py-20">
+          <Reveal className="lg:col-span-3">
+            <div className="rounded-3xl border border-base-300 bg-base-100 p-5 shadow-2xl shadow-primary/10 sm:p-8">
+              <div className="mb-6 flex items-center gap-3">
+                <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <span className="material-symbols-outlined">calendar_month</span>
+                </span>
+                <div>
+                  <h2 className="text-2xl font-extrabold text-base-content">Book a free consultation</h2>
+                  <p className="text-sm text-base-content/60">Takes less than a minute</p>
                 </div>
               </div>
-            </div>
 
-            {/* Contact Information */}
-            <div
-              ref={contactRef}
-              className={`transform transition-all duration-700 ${
-                sectionVisibility.contact
-                  ? "opacity-100 translate-x-0 scale-100"
-                  : "opacity-0 -translate-x-10 scale-95"
-              }`}
-            >
-              <div className="bg-base-100 rounded-2xl p-6 lg:p-8 shadow-xl border border-base-300">
-                <h2 className="text-2xl lg:text-3xl font-bold text-base-content mb-6">
-                  Get In Touch
-                </h2>
+              <AppointmentForm />
 
-                <p className="text-lg text-base-content/80 mb-8 leading-relaxed">
-                  Send us an email with all details about your website. We
-                  usually respond immediately or within 24 hours. Lets start the
-                  conversation about your next web project!
-                </p>
-
-                {/* Contact Info Cards */}
-                <div className="space-y-6">
-                  {contactInfo.map((item, index) => (
-                    <div
-                      key={index}
-                      className="group transform transition-all duration-500 hover:scale-105"
-                      style={{ transitionDelay: `${index * 100}ms` }}
-                    >
-                      <div className="bg-base-200 rounded-xl p-6 border border-base-300 hover:border-primary/20 hover:shadow-lg transition-all duration-300">
-                        <div className="flex items-start space-x-4">
-                          <div
-                            className={`w-12 h-12 rounded-xl bg-gradient-to-r ${item.gradient} flex items-center justify-center text-xl text-white transform group-hover:scale-110 transition-transform duration-300`}
-                          >
-                            {item.icon}
-                          </div>
-                          <div className="flex-1">
-                            <h3 className="font-bold text-base-content text-lg mb-1">
-                              {item.title}
-                            </h3>
-                            <p className="text-base-content font-semibold text-lg mb-1">
-                              {item.content}
-                            </p>
-                            <p className="text-base-content/70 text-sm">
-                              {item.description}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Additional Info */}
-                <div className="mt-8 p-4 bg-primary/10 rounded-xl border border-primary/20">
-                  <div className="flex items-center space-x-3">
-                    <span className="text-2xl">💬</span>
-                    <div>
-                      <h4 className="font-semibold text-base-content">
-                        Direct Communication
-                      </h4>
-                      <p className="text-base-content/70 text-sm">
-                        You well always communicate directly with the developer
-                        - no automated systems or middlemen.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Trust Indicators */}
-                <div className="flex flex-wrap gap-4 mt-6 text-base-content/60 text-sm">
-                  <div className="flex items-center gap-2">
-                    <span>⭐</span>
-                    <span>50+ Happy Clients</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span>🚀</span>
-                    <span>Fast Response</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span>💎</span>
-                    <span>Professional Service</span>
-                  </div>
-                </div>
+              <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-base-content/60">
+                <span className="flex items-center gap-1.5"><span className="text-success">✓</span> 100% free</span>
+                <span className="flex items-center gap-1.5"><span className="text-success">✓</span> No obligation</span>
+                <span className="flex items-center gap-1.5"><span className="text-success">✓</span> Custom quote</span>
               </div>
             </div>
-          </div>
+          </Reveal>
 
-          {/* Bottom CTA */}
-          <div
-            className={`text-center mt-16 transition-all duration-700 delay-900 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10"
-            }`}
-          >
-            <div className="bg-gradient-to-r from-base-200 to-base-300 rounded-2xl p-8 border border-base-300 max-w-4xl mx-auto">
-              <h3 className="text-2xl lg:text-3xl font-bold text-base-content mb-4">
-                Not Sure Where to Start?
-              </h3>
-              <p className="text-base-content/70 text-lg mb-6 max-w-2xl mx-auto">
-                Check out our portfolio to see examples of our work, or read
-                about our process to understand how we can help your business.
+          <div className="lg:col-span-2">
+            <Reveal delay={150}>
+              <h3 className="text-xl font-extrabold text-base-content">What happens next?</h3>
+            </Reveal>
+            <ol className="relative mt-6 space-y-6 border-l-2 border-base-300 pl-6">
+              {NEXT_STEPS.map((step, i) => (
+                <Reveal as="li" key={step.title} delay={200 + i * 120} from="left" className="relative">
+                  <span className="absolute -left-[42px] grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-primary to-sky-500 text-sm font-bold text-white shadow-md ring-4 ring-base-100">
+                    {i + 1}
+                  </span>
+                  <h4 className="font-bold text-base-content">{step.title}</h4>
+                  <p className="mt-1 text-[15px] leading-relaxed text-base-content/70">{step.text}</p>
+                </Reveal>
+              ))}
+            </ol>
+
+            <Reveal delay={500} className="mt-8 rounded-2xl border border-primary/20 bg-primary/5 p-5">
+              <div className="flex items-center gap-2 text-warning">★★★★★</div>
+              <p className="mt-2 text-[15px] italic leading-relaxed text-base-content/80">
+                &ldquo;It was a smooth and collaborative process, and I am very happy with the results.&rdquo;
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-                <Link href="/portfolio">
-                  <button className="btn btn-primary btn-lg px-8 text-lg font-semibold hover-glow transform hover:scale-105 transition-all duration-300">
-                    View Our Portfolio
-                  </button>
-                </Link>
-                <Link href="/about-us">
-                  <button className="btn btn-outline btn-primary btn-lg px-8 text-lg font-semibold hover:bg-primary hover:text-primary-content transition-all duration-300">
-                    Learn About Us
-                  </button>
-                </Link>
-              </div>
-            </div>
+              <p className="mt-2 text-sm font-semibold text-base-content/70">Mushtak, car wash owner, Kent</p>
+            </Reveal>
+
+            <Reveal delay={600} className="mt-6 flex items-center gap-3 rounded-2xl bg-base-200/70 p-4 text-sm text-base-content/70">
+              <span className="material-symbols-outlined text-primary">public</span>
+              Based in Seattle, serving small businesses in all 50 states.
+            </Reveal>
           </div>
-        </div>
+        </section>
+
+        {/* Bottom links */}
+        <section className="mx-auto max-w-6xl px-5 pb-20">
+          <Reveal className="flex flex-col items-center justify-between gap-4 rounded-3xl border border-base-300 bg-base-200/60 p-6 text-center sm:flex-row sm:text-left">
+            <div>
+              <h3 className="text-lg font-bold text-base-content">Not ready to talk yet?</h3>
+              <p className="text-base-content/70">See websites we&apos;ve built or read our FAQs.</p>
+            </div>
+            <div className="flex w-full gap-3 sm:w-auto">
+              <Link href="/#work" className="btn btn-primary flex-1 rounded-xl sm:flex-none">Our Work</Link>
+              <Link href="/faqs" className="btn btn-outline flex-1 rounded-xl sm:flex-none">FAQs</Link>
+            </div>
+          </Reveal>
+        </section>
       </div>
     </>
   );

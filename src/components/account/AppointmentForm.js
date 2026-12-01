@@ -113,7 +113,7 @@ const AppointmentForm = () => {
         </label>
         <input
           type="text"
-          className="input input-bordered w-full"
+          className="input input-bordered w-full h-12 rounded-xl bg-base-200/50 text-base focus:border-primary focus:bg-base-100 focus:outline-none focus:ring-4 focus:ring-primary/15 transition-all"
           placeholder="Enter your full name"
           required
           value={formData.name}
@@ -128,7 +128,7 @@ const AppointmentForm = () => {
         </label>
         <input
           type="email"
-          className="input input-bordered w-full"
+          className="input input-bordered w-full h-12 rounded-xl bg-base-200/50 text-base focus:border-primary focus:bg-base-100 focus:outline-none focus:ring-4 focus:ring-primary/15 transition-all"
           placeholder="your.email@example.com"
           required
           value={formData.email}
@@ -143,7 +143,7 @@ const AppointmentForm = () => {
         </label>
         <input
           type="tel"
-          className="input input-bordered w-full"
+          className="input input-bordered w-full h-12 rounded-xl bg-base-200/50 text-base focus:border-primary focus:bg-base-100 focus:outline-none focus:ring-4 focus:ring-primary/15 transition-all"
           placeholder="(555) 123-4567"
           required
           value={formData.phone}
@@ -158,7 +158,7 @@ const AppointmentForm = () => {
           <span className="label-text font-semibold">Project Details</span>
         </label>
         <textarea
-          className="textarea textarea-bordered w-full h-32"
+          className="textarea textarea-bordered w-full h-32 rounded-xl bg-base-200/50 text-base focus:border-primary focus:bg-base-100 focus:outline-none focus:ring-4 focus:ring-primary/15 transition-all"
           placeholder="Please describe your project, business type, timeline, and any specific requirements..."
           required
           value={formData.message}
@@ -183,7 +183,7 @@ const AppointmentForm = () => {
           dateFormat="MMMM d, yyyy h:mm aa"
           minDate={new Date()}
           filterTime={filterTime} // THIS IS THE KEY LINE
-          className="input input-bordered w-full"
+          className="input input-bordered w-full h-12 rounded-xl bg-base-200/50 text-base focus:border-primary focus:bg-base-100 focus:outline-none focus:ring-4 focus:ring-primary/15 transition-all"
           placeholderText="Select date and time (9 AM - 5 PM)"
         />
         <div className="text-xs text-base-content/60 mt-2">
@@ -196,7 +196,7 @@ const AppointmentForm = () => {
         <button
           type="submit"
           disabled={isSubmitting}
-          className={`btn btn-primary btn-lg w-full ${
+          className={`btn btn-primary btn-lg w-full rounded-xl text-base font-bold shadow-lg shadow-primary/30 active:scale-95 ${
             isSubmitting ? "loading" : ""
           }`}
         >

@@ -72,6 +72,10 @@ function Navbar() {
     };
   }, [open]);
 
+  const logoSize = `h-auto transition-all duration-300 ${
+    scrolled ? "w-40 sm:w-52" : "w-44 sm:w-60"
+  }`;
+
   const isActive = (href) =>
     href === "/" ? router.pathname === "/" : router.pathname.startsWith(href);
 
@@ -93,13 +97,20 @@ function Navbar() {
             <Image
               src="/logo.png"
               alt="Seattle Pixels"
-              width={288}
-              height={80}
+              width={600}
+              height={204}
               priority
               sizes="(max-width: 640px) 176px, 240px"
-              className={`h-auto transition-all duration-300 ${
-                scrolled ? "w-40 sm:w-52" : "w-44 sm:w-60"
-              }`}
+              className={`logo-light ${logoSize}`}
+            />
+            <Image
+              src="/logo-dark.png"
+              alt="Seattle Pixels"
+              width={600}
+              height={204}
+              priority
+              sizes="(max-width: 640px) 176px, 240px"
+              className={`logo-dark ${logoSize}`}
             />
           </Link>
 
