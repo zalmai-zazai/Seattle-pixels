@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useRouter } from "next/router";
 import { useEffect, useState } from "react";
 import { PHONE_DISPLAY, PHONE_HREF } from "@/utils/siteConfig";
 
@@ -7,7 +8,9 @@ import { PHONE_DISPLAY, PHONE_HREF } from "@/utils/siteConfig";
  * hero, so "Call" and "Get a Free Quote" are always one thumb-tap away.
  */
 export default function MobileCTABar() {
+  const router = useRouter();
   const [show, setShow] = useState(false);
+  const hidden = router.pathname.startsWith("/appointments") || router.pathname.startsWith("/account");
 
   useEffect(() => {
     const onScroll = () => {
@@ -19,6 +22,8 @@ export default function MobileCTABar() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  if (hidden) return null;
 
   return (
     <div

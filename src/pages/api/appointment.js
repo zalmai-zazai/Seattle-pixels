@@ -2,217 +2,164 @@
 import connectDB from "../../lib/db.js";
 import Appointment from "@/lib/model";
 import { sendEmail, emailTemplates } from "@/lib/emailService";
+import { notifyNewAppointment } from "@/lib/notify";
+import { requireAdmin } from "@/lib/adminAuth";
+
+const VALID_STATUSES = ["pending", "confirmed", "completed", "cancelled"];
 
 export default async function handler(req, res) {
-  await connectDB();
-
+  // ---------- GET: list appointments (dashboard only) ----------
   if (req.method === "GET") {
+    if (!requireAdmin(req, res)) return;
     try {
+      await connectDB();
       const { status } = req.query;
-      let filter = {};
-
-      if (status && status !== "all") {
-        filter.status = status;
-      }
-
+      const filter = status && status !== "all" ? { status } : {};
       const appointments = await Appointment.find(filter).sort({ date: 1 });
-      res.status(200).json({ appointments });
+      return res.status(200).json({ appointments });
     } catch (error) {
-      res.status(500).json({ error: "Failed to fetch appointments" });
+      console.error("Fetch appointments error:", error);
+      return res.status(500).json({ error: "Failed to fetch appointments" });
     }
-  } else if (req.method === "POST") {
-    const { name, email, phone, message, date } = req.body;
+  }
+
+  // ---------- POST: public booking from the contact form ----------
+  if (req.method === "POST") {
+    const { name, email, phone, message, date } = req.body || {};
+
+    if (!name?.trim() || !email?.trim() || !phone?.trim() || !message?.trim() || !date) {
+      return res.status(400).json({ message: "Please fill in all fields." });
+    }
 
     try {
-      // SIMPLE CHECK: Only check if the time is in the future
-      const appointmentDate = new Date(date);
-      const now = new Date();
+      await connectDB();
 
-      if (appointmentDate < now) {
-        return res.status(400).json({
-          message: "Please select a future date and time.",
-        });
+      const appointmentDate = new Date(date);
+      if (Number.isNaN(appointmentDate.getTime()) || appointmentDate < new Date()) {
+        return res.status(400).json({ message: "Please select a future date and time." });
       }
 
-      // SIMPLE CHECK: Check if appointment time is already booked
       const existingAppointment = await Appointment.findOne({
-        date: new Date(date),
+        date: appointmentDate,
         status: { $in: ["pending", "confirmed"] },
       });
-
       if (existingAppointment) {
         return res.status(400).json({
-          message:
-            "This time slot is already booked. Please choose a different time.",
+          message: "This time slot is already booked. Please choose a different time.",
         });
       }
 
-      // Create a new appointment (status: pending - NO EMAIL SENT)
       const newAppointment = new Appointment({
         name: name.trim(),
         email: email.toLowerCase().trim(),
         phone: phone.trim(),
         message: message.trim(),
-        date: new Date(date),
+        date: appointmentDate,
         status: "pending",
       });
-
       await newAppointment.save();
 
-      // Send notification to admin
-      try {
-        await sendEmail(
-          process.env.ADMIN_EMAIL,
-          emailTemplates.adminNotification,
-          newAppointment,
-        );
-        console.log("📧 Admin notification sent to:", process.env.ADMIN_EMAIL);
-      } catch (emailError) {
-        console.error("❌ Admin notification failed:", emailError);
-      }
-
-      // NO EMAIL SENT HERE - Wait for admin confirmation
-      console.log("📝 Appointment created (pending):", newAppointment.email);
+      // Email you + push to your phone + "we got it" email to the client.
+      // Awaited so it finishes before Vercel freezes the function; never throws.
+      await notifyNewAppointment(newAppointment);
 
       return res.status(201).json({
-        message:
-          "Appointment request submitted successfully! We'll confirm via email shortly.",
+        message: "Appointment request submitted successfully! We'll confirm via email shortly.",
         appointmentId: newAppointment.appointmentId,
       });
     } catch (error) {
       console.error("Appointment creation error:", error);
-      return res.status(500).json({
-        message: "Something went wrong",
-        error: error.message,
-      });
+      if (error.name === "ValidationError") {
+        const first = Object.values(error.errors)[0];
+        return res.status(400).json({ message: first?.message || "Please check your details." });
+      }
+      return res.status(500).json({ message: "Something went wrong. Please try again or call us." });
     }
-  } else if (req.method === "PUT") {
-    // Update appointment status (complete, cancel, etc.)
-    const { id, status, cancellationReason } = req.body;
+  }
 
-    if (!id || !status) {
-      return res.status(400).json({
-        success: false,
-        message: "ID and status are required!",
-      });
+  // ---------- PUT: change status / notes (dashboard only) ----------
+  if (req.method === "PUT") {
+    if (!requireAdmin(req, res)) return;
+    const { id, status, cancellationReason, notes } = req.body || {};
+
+    if (!id || (!status && notes === undefined)) {
+      return res.status(400).json({ success: false, message: "ID and status (or notes) are required!" });
+    }
+    if (status && !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ success: false, message: "Invalid status" });
     }
 
     try {
-      const validStatuses = ["pending", "confirmed", "completed", "cancelled"];
-      if (!validStatuses.includes(status)) {
-        return res.status(400).json({
-          success: false,
-          message: "Invalid status",
-        });
+      await connectDB();
+      const update = {};
+      if (status) update.status = status;
+      if (notes !== undefined) update.notes = String(notes).slice(0, 2000);
+      if (status === "cancelled" && cancellationReason) update.cancellationReason = cancellationReason;
+
+      const before = await Appointment.findById(id);
+      if (!before) {
+        return res.status(404).json({ success: false, message: "Appointment not found!" });
       }
+      const updatedAppointment = await Appointment.findByIdAndUpdate(id, update, { new: true });
 
-      const updatedAppointment = await Appointment.findByIdAndUpdate(
-        id,
-        { status },
-        { new: true },
-      );
-
-      if (!updatedAppointment) {
-        return res.status(404).json({
-          success: false,
-          message: "Appointment not found!",
-        });
-      }
-
-      // Send emails ONLY when status changes to confirmed or cancelled
-      try {
+      // Email the client only when the status actually changes to confirmed/cancelled
+      let email = null;
+      if (status && status !== before.status) {
         if (status === "confirmed") {
-          await sendEmail(
-            updatedAppointment.email,
-            emailTemplates.confirmation,
-            updatedAppointment,
-          );
-          console.log(
-            "✅ Confirmation email sent to:",
-            updatedAppointment.email,
-          );
+          email = await sendEmail(updatedAppointment.email, emailTemplates.confirmation, updatedAppointment.toObject());
         } else if (status === "cancelled") {
-          await sendEmail(
-            updatedAppointment.email,
-            emailTemplates.cancellation,
-            {
-              ...updatedAppointment.toObject(),
-              reason: cancellationReason || "No reason provided",
-            },
-          );
-          console.log(
-            "✅ Cancellation email sent to:",
-            updatedAppointment.email,
-          );
+          email = await sendEmail(updatedAppointment.email, emailTemplates.cancellation, {
+            ...updatedAppointment.toObject(),
+            reason: cancellationReason || "",
+          });
         }
-      } catch (emailError) {
-        console.error("❌ Email sending failed:", emailError);
-        // Don't fail the whole request if email fails
       }
 
-      res.json({
+      const statusText = status ? `Appointment marked as ${status}` : "Notes saved";
+      return res.json({
         success: true,
-        message: `Appointment marked as ${status}`,
+        message:
+          email && !email.success
+            ? `${statusText}, but the email to the client failed: ${email.error}`
+            : email?.success
+            ? `${statusText}. Client emailed.`
+            : statusText,
+        emailSent: email ? email.success : null,
         appointment: updatedAppointment,
       });
     } catch (error) {
-      console.log(error);
-      res.status(500).json({
-        success: false,
-        message: "Something went wrong!",
-      });
+      console.error("Update appointment error:", error);
+      return res.status(500).json({ success: false, message: "Something went wrong!" });
     }
-  } else if (req.method === "DELETE") {
-    const { id } = req.body;
+  }
 
+  // ---------- DELETE: remove (dashboard only) ----------
+  if (req.method === "DELETE") {
+    if (!requireAdmin(req, res)) return;
+    const { id, notifyClient = false } = req.body || {};
     if (!id) {
-      return res.status(400).json({
-        success: false,
-        message: "ID is required!",
-      });
+      return res.status(400).json({ success: false, message: "ID is required!" });
     }
 
     try {
-      // Find the appointment first
+      await connectDB();
       const appointment = await Appointment.findById(id);
-
       if (!appointment) {
-        return res.status(404).json({
-          success: false,
-          message: "Appointment not found!",
-        });
+        return res.status(404).json({ success: false, message: "Appointment not found!" });
       }
-
-      // Save appointment data for email before deleting
-      const appointmentData = appointment.toObject();
-
-      // ACTUALLY DELETE the appointment from database
+      const data = appointment.toObject();
       await Appointment.findByIdAndDelete(id);
 
-      // Send cancellation email
-      try {
-        await sendEmail(appointmentData.email, emailTemplates.cancellation, {
-          ...appointmentData,
-          reason: "Appointment cancelled by admin",
-        });
-        console.log("✅ Cancellation email sent to:", appointmentData.email);
-      } catch (emailError) {
-        console.error("❌ Cancellation email failed:", emailError);
+      if (notifyClient) {
+        await sendEmail(data.email, emailTemplates.cancellation, data);
       }
-
-      res.json({
-        success: true,
-        message: "Appointment deleted successfully!",
-      });
+      return res.json({ success: true, message: "Appointment deleted." });
     } catch (error) {
-      console.log(error);
-      res.status(500).json({
-        success: false,
-        message: "Something went wrong!",
-      });
+      console.error("Delete appointment error:", error);
+      return res.status(500).json({ success: false, message: "Something went wrong!" });
     }
-  } else {
-    res.setHeader("Allow", ["GET", "POST", "PUT", "DELETE"]);
-    return res.status(405).end(`Method ${req.method} Not Allowed`);
   }
+
+  res.setHeader("Allow", ["GET", "POST", "PUT", "DELETE"]);
+  return res.status(405).end(`Method ${req.method} Not Allowed`);
 }

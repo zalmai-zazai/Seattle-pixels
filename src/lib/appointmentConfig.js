@@ -1,4 +1,7 @@
 // lib/appointmentConfig.js
+export const BUSINESS_HOURS = { start: 9, end: 17 };
+export const APPOINTMENT_DURATION = 30; // minutes
+
 export const getAvailableTimeSlots = async (date, bookedAppointments = []) => {
   const slots = [];
 
