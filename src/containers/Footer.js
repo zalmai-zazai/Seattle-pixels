@@ -119,8 +119,13 @@ function Footer() {
             <div className="lg:col-span-1">
               <div className="transform transition-all duration-500 hover:scale-105">
                 <img
-                  className="w-64 max-w-full mb-6"
-                  src="SecondLogo.png"
+                  className="logo-light w-64 max-w-full mb-6"
+                  src="/SecondLogo.png"
+                  alt="Seattle Pixels - Web Design Agency"
+                />
+                <img
+                  className="logo-dark w-64 max-w-full mb-6"
+                  src="/SecondLogo-dark.png"
                   alt="Seattle Pixels - Web Design Agency"
                 />
               </div>
