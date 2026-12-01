@@ -1,534 +1,373 @@
-// pages/admin/appointments.js
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/router";
-import AppointmentList from "@/components/account/AppointmentList";
-import InnerPageContainer from "@/components/common/InnerPageContainer";
-import PageMetaTags from "@/containers/PageMetaTags";
+// pages/appointments.js — private dashboard for consultation bookings
+import Head from "next/head";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "react-toastify";
+import AppointmentList, { relativeTime } from "@/components/account/AppointmentList";
 
-export default function Page() {
-  const [isVisible, setIsVisible] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+const TZ = "America/Los_Angeles";
+const REFRESH_MS = 30000;
+
+function playChime() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    [880, 1318.5].forEach((freq, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.18);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.18 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.5);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.18);
+      o.stop(ctx.currentTime + i * 0.18 + 0.55);
+    });
+  } catch (e) {}
+}
+
+function exportCsv(appointments) {
+  const cols = ["appointmentId", "status", "date", "name", "email", "phone", "message", "notes", "createdAt"];
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [
+    cols.join(","),
+    ...appointments.map((a) =>
+      cols
+        .map((c) =>
+          esc(c === "date" || c === "createdAt" ? new Date(a[c]).toLocaleString("en-US", { timeZone: TZ }) : a[c])
+        )
+        .join(",")
+    ),
+  ];
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `seattle-pixels-appointments-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function LoginScreen({ onLoggedIn }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [stats, setStats] = useState({
-    total: 0,
-    pending: 0,
-    confirmed: 0,
-    completed: 0,
-    cancelled: 0,
-    thisWeek: 0,
-  });
-  const [loadingStats, setLoadingStats] = useState(true);
-  const sectionRef = useRef(null);
-  const router = useRouter();
+  const [loading, setLoading] = useState(false);
 
-  // Simple password protection - you can change this password
-  const ADMIN_PASSWORD = "seattlepixels2024";
-
-  useEffect(() => {
-    // Check if already authenticated (basic session storage)
-    const authStatus = sessionStorage.getItem("adminAuthenticated");
-    if (authStatus === "true") {
-      setIsAuthenticated(true);
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && isAuthenticated) {
-          setIsVisible(true);
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    if (sectionRef.current) {
-      observer.observe(sectionRef.current);
-    }
-
-    return () => {
-      if (sectionRef.current) observer.unobserve(sectionRef.current);
-    };
-  }, [isAuthenticated]);
-
-  // NEW: Fetch real statistics
-  const fetchStats = async () => {
-    try {
-      setLoadingStats(true);
-      const response = await fetch("/api/appointment");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch appointments");
-      }
-
-      const data = await response.json();
-      const appointments = data.appointments || [];
-
-      // Calculate statistics
-      const now = new Date();
-      const startOfWeek = new Date(now);
-      startOfWeek.setDate(now.getDate() - now.getDay());
-      startOfWeek.setHours(0, 0, 0, 0);
-
-      const thisWeekAppointments = appointments.filter((appt) => {
-        const apptDate = new Date(appt.date);
-        return apptDate >= startOfWeek && appt.status !== "cancelled";
-      });
-
-      setStats({
-        total: appointments.length,
-        pending: appointments.filter((a) => a.status === "pending").length,
-        confirmed: appointments.filter((a) => a.status === "confirmed").length,
-        completed: appointments.filter((a) => a.status === "completed").length,
-        cancelled: appointments.filter((a) => a.status === "cancelled").length,
-        thisWeek: thisWeekAppointments.length,
-      });
-    } catch (error) {
-      console.error("Error fetching stats:", error);
-    } finally {
-      setLoadingStats(false);
-    }
-  };
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchStats();
-    }
-  }, [isAuthenticated]);
-
-  const handleLogin = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
-    if (password === ADMIN_PASSWORD) {
-      setIsAuthenticated(true);
-      sessionStorage.setItem("adminAuthenticated", "true");
-      setError("");
-    } else {
-      setError("Invalid password. Please try again.");
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Login failed");
+      onLoggedIn();
+    } catch (err) {
+      setError(err.message);
       setPassword("");
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleLogout = () => {
-    setIsAuthenticated(false);
-    sessionStorage.removeItem("adminAuthenticated");
-    setPassword("");
+  return (
+    <div className="flex min-h-[80vh] items-center justify-center p-4">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-3xl border border-base-300 bg-base-100 p-7 shadow-2xl shadow-primary/10">
+        <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-primary to-sky-500 text-white shadow-lg">
+          <span className="material-symbols-outlined">lock</span>
+        </div>
+        <h1 className="mt-4 text-center text-2xl font-extrabold">Appointments</h1>
+        <p className="mt-1 text-center text-sm text-base-content/60">Enter your admin password</p>
+        <input
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="input input-bordered mt-6 h-12 w-full rounded-xl"
+          placeholder="Password"
+          required
+          autoFocus
+        />
+        {error && <p className="mt-3 rounded-lg bg-error/10 px-3 py-2 text-sm text-error">{error}</p>}
+        <button disabled={loading} className="btn btn-primary mt-4 h-12 w-full rounded-xl text-base">
+          {loading ? <span className="loading loading-spinner loading-sm" /> : "Log in"}
+        </button>
+        <p className="mt-4 text-center text-xs text-base-content/50">You&apos;ll stay logged in on this device for 30 days.</p>
+      </form>
+    </div>
+  );
+}
+
+function NotificationsPanel() {
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState(null);
+  const [desktop, setDesktop] = useState("default");
+
+  useEffect(() => {
+    if (typeof Notification !== "undefined") setDesktop(Notification.permission);
+    else setDesktop("unsupported");
+  }, []);
+
+  const enableDesktop = async () => {
+    if (typeof Notification === "undefined") return;
+    const p = await Notification.requestPermission();
+    setDesktop(p);
+    if (p === "granted") new Notification("Alerts are on", { body: "You'll get a pop-up when a new booking arrives while this dashboard is open." });
   };
 
-  // NEW: Refresh stats function
-  const handleRefreshStats = () => {
-    fetchStats();
+  const sendTest = async () => {
+    setTesting(true);
+    setResult(null);
+    try {
+      const res = await fetch("/api/admin/test-notification", { method: "POST" });
+      setResult(await res.json());
+    } catch (e) {
+      setResult({ error: e.message });
+    } finally {
+      setTesting(false);
+    }
   };
 
-  // Login Form - Simple Password Protection
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-base-100 flex items-center justify-center p-4">
-        <div className="max-w-md w-full">
-          <div className="bg-base-100 rounded-2xl shadow-2xl border border-base-300 p-6 sm:p-8">
-            <div className="text-center mb-6 sm:mb-8">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 bg-gradient-to-r from-primary to-secondary rounded-2xl flex items-center justify-center text-white text-xl sm:text-2xl mx-auto mb-4">
-                🔒
-              </div>
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-base-content mb-2">
-                Admin Access Required
-              </h1>
-              <p className="text-base-content/70 text-sm sm:text-base">
-                Enter the admin password to access the appointments dashboard
-              </p>
-            </div>
+  const Line = ({ label, r, hint }) => (
+    <li className="flex items-start gap-2 text-sm">
+      <span>{r?.success ? "✅" : r?.skipped ? "⚪" : "❌"}</span>
+      <span>
+        <strong>{label}:</strong>{" "}
+        {r?.success ? "Sent" : r?.error || "Not sent"}
+        {!r?.success && hint && <span className="block text-base-content/60">{hint}</span>}
+      </span>
+    </li>
+  );
 
-            <form onSubmit={handleLogin} className="space-y-4 sm:space-y-6">
-              <div className="form-control">
-                <label className="label">
-                  <span className="label-text font-semibold text-sm sm:text-base">
-                    Admin Password
-                  </span>
-                </label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input input-bordered w-full focus:input-primary text-sm sm:text-base"
-                  placeholder="Enter admin password"
-                  required
-                />
-              </div>
-
-              {error && (
-                <div className="alert alert-error py-3">
-                  <span className="text-sm">{error}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="btn btn-primary w-full btn-lg text-sm sm:text-base"
-              >
-                🔑 Access Dashboard
-              </button>
-            </form>
-
-            <div className="mt-4 sm:mt-6 p-3 sm:p-4 bg-base-200 rounded-lg border border-base-300">
-              <div className="flex items-center space-x-2 sm:space-x-3 text-xs sm:text-sm text-base-content/70">
-                <span>💡</span>
-                <span>
-                  This page is restricted to authorized personnel only.
-                </span>
-              </div>
-            </div>
-          </div>
+  return (
+    <div className="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+          <span className="material-symbols-outlined">notifications_active</span>
+        </span>
+        <div>
+          <h2 className="font-bold">New booking alerts</h2>
+          <p className="text-sm text-base-content/60">Email, phone push, and pop-ups here</p>
         </div>
       </div>
-    );
-  }
 
-  // Stats configuration with real data
-  const statCards = [
-    {
-      label: "Total Appointments",
-      value: stats.total,
-      icon: "📅",
-      color: "from-blue-500 to-cyan-500",
-    },
-    {
-      label: "Pending",
-      value: stats.pending,
-      icon: "⏰",
-      color: "from-orange-500 to-amber-500",
-    },
-    {
-      label: "Confirmed",
-      value: stats.confirmed,
-      icon: "✅",
-      color: "from-green-500 to-emerald-500",
-    },
-    {
-      label: "This Week",
-      value: stats.thisWeek,
-      icon: "📊",
-      color: "from-purple-500 to-pink-500",
-    },
-  ];
+      <div className="mt-4 grid gap-2 sm:grid-cols-2">
+        <button onClick={sendTest} disabled={testing} className="btn btn-primary rounded-xl">
+          {testing ? <span className="loading loading-spinner loading-sm" /> : "Send me a test alert"}
+        </button>
+        <button
+          onClick={enableDesktop}
+          disabled={desktop === "granted" || desktop === "unsupported"}
+          className="btn btn-outline rounded-xl"
+        >
+          {desktop === "granted" ? "✓ Pop-ups on" : desktop === "unsupported" ? "Pop-ups not supported" : "Turn on pop-ups"}
+        </button>
+      </div>
 
-  // Main Dashboard (only shown when authenticated)
+      {result && (
+        <div className="mt-4 rounded-xl bg-base-200/70 p-4">
+          {result.error ? (
+            <p className="text-sm text-error">{result.error}</p>
+          ) : (
+            <ul className="space-y-2">
+              <Line
+                label="Email to you"
+                r={result.results?.adminEmail}
+                hint={!result.setup?.gmailAppPassword ? "Add GMAIL_USER, GMAIL_APP_PASSWORD and ADMIN_EMAIL in Vercel → Settings → Environment Variables, then redeploy." : null}
+              />
+              <Line
+                label="Phone push"
+                r={result.results?.push}
+                hint={!result.setup?.ntfyTopic ? "Add NTFY_TOPIC in Vercel and subscribe to it in the ntfy app." : null}
+              />
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AppointmentsPage() {
+  const [auth, setAuth] = useState("checking"); // checking | in | out
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const knownIds = useRef(null);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await fetch("/api/appointment", { cache: "no-store" });
+      if (res.status === 401) {
+        setAuth("out");
+        return;
+      }
+      if (!res.ok) throw new Error("Couldn't load appointments");
+      const data = await res.json();
+      const list = data.appointments || [];
+
+      // Alert on brand-new bookings that arrived while the dashboard is open
+      if (knownIds.current) {
+        const fresh = list.filter((a) => !knownIds.current.has(a._id));
+        fresh.forEach((a) => {
+          toast.info(`🔔 New booking: ${a.name}`, { autoClose: 10000 });
+          if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+            new Notification(`New booking: ${a.name}`, { body: `${a.phone} · ${a.email}`, tag: a._id });
+          }
+        });
+        if (fresh.length) playChime();
+      }
+      knownIds.current = new Set(list.map((a) => a._id));
+      setAppointments(list);
+      setAuth("in");
+      setLastUpdated(new Date());
+    } catch (e) {
+      if (!silent) toast.error(e.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Auto-refresh while logged in and the tab is visible
+  useEffect(() => {
+    if (auth !== "in") return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") load({ silent: true });
+    }, REFRESH_MS);
+    const onFocus = () => load({ silent: true });
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [auth, load]);
+
+  // Show pending count in the browser tab title
+  const pending = appointments.filter((a) => a.status === "pending").length;
+
+  const stats = useMemo(() => {
+    const now = new Date();
+    const todayKey = now.toLocaleDateString("en-US", { timeZone: TZ });
+    const weekAhead = now.getTime() + 7 * 86400000;
+    const active = appointments.filter((a) => a.status === "pending" || a.status === "confirmed");
+    const next = active.filter((a) => new Date(a.date) > now).sort((a, b) => new Date(a.date) - new Date(b.date))[0];
+    return {
+      pending,
+      today: active.filter((a) => new Date(a.date).toLocaleDateString("en-US", { timeZone: TZ }) === todayKey).length,
+      week: active.filter((a) => new Date(a.date) >= now && new Date(a.date).getTime() <= weekAhead).length,
+      completed: appointments.filter((a) => a.status === "completed").length,
+      next,
+    };
+  }, [appointments, pending]);
+
+  const logout = async () => {
+    await fetch("/api/admin/login", { method: "DELETE" });
+    knownIds.current = null;
+    setAppointments([]);
+    setAuth("out");
+  };
+
   return (
     <>
-      <PageMetaTags
-        title="Admin Dashboard - Appointments | Seattle Pixels"
-        description="Admin dashboard for managing client appointments and consultations."
-        url="/admin/appointments"
-      />
+      <Head>
+        <title>{pending ? `(${pending}) ` : ""}Appointments | Seattle Pixels</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Head>
 
-      <div
-        ref={sectionRef}
-        className="min-h-screen bg-base-100 transition-colors duration-500"
-      >
-        {/* Admin Header Bar - MOBILE FRIENDLY */}
-        <div className="bg-base-200 border-b border-base-300">
-          <div className="max-w-7xl mx-auto px-3 sm:px-4 lg:px-8">
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 py-3 sm:py-4">
-              <div className="flex items-center space-x-2 sm:space-x-3">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 bg-gradient-to-r from-primary to-secondary rounded-lg flex items-center justify-center text-white text-sm sm:text-base">
-                  ⚡
-                </div>
-                <div>
-                  <h1 className="font-bold text-base-content text-sm sm:text-base">
-                    Admin Dashboard
-                  </h1>
-                  <p className="text-base-content/60 text-xs sm:text-sm">
-                    Appointment Management
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-4">
-                <button
-                  onClick={handleRefreshStats}
-                  className="btn btn-sm btn-outline btn-primary gap-1 sm:gap-2 text-xs"
-                  disabled={loadingStats}
-                >
-                  {loadingStats ? (
-                    <span className="loading loading-spinner loading-xs"></span>
-                  ) : (
-                    "🔄"
-                  )}
-                  <span className="hidden xs:inline">Refresh</span>
-                </button>
-                <button
-                  onClick={handleLogout}
-                  className="btn btn-sm btn-outline btn-error gap-1 sm:gap-2 text-xs"
-                >
-                  <span>🚪</span>
-                  <span className="hidden xs:inline">Logout</span>
-                </button>
-              </div>
+      {auth === "checking" && (
+        <div className="flex min-h-[70vh] items-center justify-center">
+          <span className="loading loading-spinner loading-lg text-primary" />
+        </div>
+      )}
+
+      {auth === "out" && <LoginScreen onLoggedIn={() => load()} />}
+
+      {auth === "in" && (
+        <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-5">
+          {/* Header */}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">
+                {new Date().toLocaleDateString("en-US", { timeZone: TZ, weekday: "long", month: "long", day: "numeric" })}
+              </p>
+              <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Appointments</h1>
+              <p className="mt-1 text-sm text-base-content/60">
+                {lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · refreshes every 30s` : ""}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={() => load()} disabled={loading} className="btn btn-sm btn-ghost rounded-lg border border-base-300" aria-label="Refresh">
+                {loading ? <span className="loading loading-spinner loading-xs" /> : <span className="material-symbols-outlined text-[18px]">refresh</span>}
+              </button>
+              <button onClick={() => exportCsv(appointments)} className="btn btn-sm btn-ghost rounded-lg border border-base-300">
+                <span className="material-symbols-outlined text-[18px]">download</span> CSV
+              </button>
+              <button onClick={logout} className="btn btn-sm btn-ghost rounded-lg border border-base-300">
+                <span className="material-symbols-outlined text-[18px]">logout</span>
+              </button>
             </div>
           </div>
-        </div>
 
-        {/* Dashboard Content */}
-        <div
-          className={`max-w-7xl mx-auto px-3 sm:px-4 lg:px-8 py-4 sm:py-6 lg:py-8 transition-all duration-700 ${
-            isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-10"
-          }`}
-        >
-          {/* Header Section */}
-          <div className="text-center mb-8 sm:mb-12">
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-              Appointments Dashboard
-            </h1>
-            <div className="w-16 sm:w-20 lg:w-24 h-1 bg-gradient-to-r from-primary to-secondary mx-auto mt-3 sm:mt-4 rounded-full"></div>
-            <p className="mt-4 sm:mt-6 text-sm sm:text-base lg:text-lg text-base-content/80 max-w-2xl mx-auto px-2">
-              Manage client consultations and track scheduled appointments
-            </p>
-          </div>
-
-          {/* Quick Stats - MOBILE RESPONSIVE */}
-          <div
-            className={`grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6 mb-6 sm:mb-8 transition-all duration-700 delay-300 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10"
-            }`}
-          >
-            {statCards.map((stat, index) => (
-              <div
-                key={index}
-                className="bg-base-100 rounded-xl sm:rounded-2xl p-3 sm:p-4 lg:p-6 shadow-lg sm:shadow-xl border border-base-300 transform hover:scale-105 transition-all duration-300 group"
-              >
+          {/* Stats */}
+          <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              { label: "Needs confirming", value: stats.pending, icon: "pending_actions", tone: stats.pending ? "from-amber-500 to-orange-500" : "from-slate-400 to-slate-500" },
+              { label: "Today", value: stats.today, icon: "today", tone: "from-blue-600 to-sky-500" },
+              { label: "Next 7 days", value: stats.week, icon: "date_range", tone: "from-indigo-600 to-blue-500" },
+              { label: "Completed", value: stats.completed, icon: "task_alt", tone: "from-emerald-500 to-teal-500" },
+            ].map((s) => (
+              <div key={s.label} className="rounded-2xl border border-base-300 bg-base-100 p-4 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-base-content/70 text-xs sm:text-sm font-medium truncate">
-                      {stat.label}
-                    </p>
-                    <div className="flex items-baseline space-x-1 sm:space-x-2">
-                      <p className="text-lg sm:text-xl lg:text-2xl xl:text-3xl font-bold text-base-content mt-1">
-                        {loadingStats ? (
-                          <span className="loading loading-spinner loading-xs"></span>
-                        ) : (
-                          stat.value
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                  <div
-                    className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 rounded-lg sm:rounded-xl bg-gradient-to-r ${stat.color} flex items-center justify-center text-white text-sm sm:text-base lg:text-xl transform group-hover:scale-110 transition-transform duration-300 flex-shrink-0 ml-2`}
-                  >
-                    {stat.icon}
-                  </div>
+                  <span className="text-sm font-medium text-base-content/60">{s.label}</span>
+                  <span className={`grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br ${s.tone} text-white`}>
+                    <span className="material-symbols-outlined text-[20px]">{s.icon}</span>
+                  </span>
                 </div>
+                <div className="mt-2 text-3xl font-extrabold">{s.value}</div>
               </div>
             ))}
           </div>
 
-          {/* Status Overview Bar - MOBILE FRIENDLY */}
-          <div
-            className={`bg-base-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 mb-6 sm:mb-8 border border-base-300 transition-all duration-700 delay-500 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10"
-            }`}
-          >
-            {/* <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-              <div className="flex items-center space-x-3 sm:space-x-4">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/20 rounded-xl flex items-center justify-center text-primary text-lg sm:text-xl">
-                  📈
-                </div>
-                <div>
-                  <h3 className="font-bold text-base-content text-base sm:text-lg">
-                    Appointment Overview
-                  </h3>
-                  <p className="text-base-content/70 text-sm">
-                    Real-time status breakdown
+          <div className="mt-6 grid gap-6 lg:grid-cols-3">
+            {/* Next up */}
+            <div className="rounded-2xl bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500 p-5 text-white shadow-lg shadow-blue-600/20 lg:col-span-2">
+              <p className="text-sm font-semibold text-white/80">Next up</p>
+              {stats.next ? (
+                <>
+                  <h2 className="mt-1 text-2xl font-extrabold">{stats.next.name}</h2>
+                  <p className="mt-1 text-white/90">
+                    {new Date(stats.next.date).toLocaleString("en-US", { timeZone: TZ, weekday: "long", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} PT
+                    <span className="ml-2 rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold">{relativeTime(stats.next.date)}</span>
+                    {stats.next.status === "pending" && <span className="ml-2 rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-amber-950">not confirmed</span>}
                   </p>
-                </div>
-              </div>
-              <div className="w-full lg:w-auto">
-                <div className="stats stats-vertical xs:stats-horizontal shadow w-full">
-                  <div className="stat py-2 sm:py-3">
-                    <div className="stat-figure text-warning text-sm sm:text-base">
-                      ⏰
-                    </div>
-                    <div className="stat-title text-xs sm:text-sm">Pending</div>
-                    <div className="stat-value text-warning text-sm sm:text-lg">
-                      {loadingStats ? "-" : stats.pending}
-                    </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <a href={`tel:${String(stats.next.phone).replace(/\D/g, "")}`} className="btn btn-sm rounded-lg border-0 bg-white text-blue-700 hover:bg-white/90">📞 Call</a>
+                    <a href={`sms:${String(stats.next.phone).replace(/\D/g, "")}`} className="btn btn-sm rounded-lg border border-white/50 bg-transparent text-white hover:bg-white/10">💬 Text</a>
+                    <a href={`mailto:${stats.next.email}`} className="btn btn-sm rounded-lg border border-white/50 bg-transparent text-white hover:bg-white/10">✉️ Email</a>
                   </div>
+                </>
+              ) : (
+                <p className="mt-2 text-lg font-semibold">No upcoming consultations yet.</p>
+              )}
+            </div>
 
-                  <div className="stat py-2 sm:py-3">
-                    <div className="stat-figure text-info text-sm sm:text-base">
-                      ✅
-                    </div>
-                    <div className="stat-title text-xs sm:text-sm">
-                      Confirmed
-                    </div>
-                    <div className="stat-value text-info text-sm sm:text-lg">
-                      {loadingStats ? "-" : stats.confirmed}
-                    </div>
-                  </div>
-
-                  <div className="stat py-2 sm:py-3">
-                    <div className="stat-figure text-success text-sm sm:text-base">
-                      🎉
-                    </div>
-                    <div className="stat-title text-xs sm:text-sm">
-                      Completed
-                    </div>
-                    <div className="stat-value text-success text-sm sm:text-lg">
-                      {loadingStats ? "-" : stats.completed}
-                    </div>
-                  </div>
-
-                  <div className="stat py-2 sm:py-3">
-                    <div className="stat-figure text-error text-sm sm:text-base">
-                      ❌
-                    </div>
-                    <div className="stat-title text-xs sm:text-sm">
-                      Cancelled
-                    </div>
-                    <div className="stat-value text-error text-sm sm:text-lg">
-                      {loadingStats ? "-" : stats.cancelled}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div> */}
+            <NotificationsPanel />
           </div>
 
-          {/* Action Bar - MOBILE FRIENDLY */}
-          <div
-            className={`bg-base-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 mb-6 sm:mb-8 border border-base-300 transition-all duration-700 delay-500 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10"
-            }`}
-          >
-            <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-              <div className="flex items-center space-x-3 sm:space-x-4">
-                <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/20 rounded-xl flex items-center justify-center text-primary text-lg sm:text-xl">
-                  🎯
-                </div>
-                <div>
-                  <h3 className="font-bold text-base-content text-base sm:text-lg">
-                    Quick Actions
-                  </h3>
-                  <p className="text-base-content/70 text-sm">
-                    Manage appointments efficiently
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2 sm:gap-3 w-full lg:w-auto justify-start">
-                <button
-                  onClick={handleRefreshStats}
-                  className="btn btn-sm sm:btn-md btn-primary gap-2 flex-1 sm:flex-none min-w-0"
-                  disabled={loadingStats}
-                >
-                  {loadingStats ? (
-                    <span className="loading loading-spinner loading-xs"></span>
-                  ) : (
-                    "🔄"
-                  )}
-                  <span className="truncate">Refresh Data</span>
-                </button>
-                <button className="btn btn-sm sm:btn-md btn-outline btn-primary gap-2 flex-1 sm:flex-none min-w-0">
-                  <span>📧</span>
-                  <span className="hidden xs:inline">Export CSV</span>
-                </button>
-                <button className="btn btn-sm sm:btn-md btn-outline btn-primary gap-2 flex-1 sm:flex-none min-w-0">
-                  <span>📋</span>
-                  <span className="hidden xs:inline">View All</span>
-                </button>
-              </div>
-            </div>
+          <div className="mt-8">
+            <AppointmentList appointments={appointments} onChanged={() => load({ silent: true })} onUnauthorized={() => setAuth("out")} />
           </div>
-
-          {/* Appointments List */}
-          <div
-            className={`transition-all duration-700 delay-700 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10"
-            }`}
-          >
-            <div className="bg-base-100 rounded-xl sm:rounded-2xl shadow-lg sm:shadow-xl border border-base-300 overflow-hidden">
-              <div className="p-4 sm:p-6 border-b border-base-300">
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
-                  <div>
-                    <h2 className="text-xl sm:text-2xl font-bold text-base-content">
-                      Recent Appointments
-                    </h2>
-                    <p className="text-base-content/70 text-sm mt-1">
-                      Manage and view all client appointments
-                    </p>
-                  </div>
-                  <div className="text-xs sm:text-sm text-base-content/60">
-                    Last updated: {new Date().toLocaleTimeString()}
-                  </div>
-                </div>
-              </div>
-              <AppointmentList />
-            </div>
-          </div>
-
-          {/* Admin Tools - MOBILE RESPONSIVE */}
-          {/* <div
-            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 mt-6 sm:mt-8 transition-all duration-700 delay-900 ${
-              isVisible
-                ? "opacity-100 translate-y-0"
-                : "opacity-0 translate-y-10"
-            }`}
-          >
-            <div className="bg-base-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 border border-base-300">
-              <div className="flex items-center space-x-3 mb-3 sm:mb-4">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-primary/20 rounded-lg flex items-center justify-center text-primary text-sm sm:text-base">
-                  ⚙️
-                </div>
-                <h3 className="font-bold text-base-content text-sm sm:text-base">
-                  Settings
-                </h3>
-              </div>
-              <p className="text-base-content/70 text-xs sm:text-sm mb-3 sm:mb-4">
-                Configure appointment settings and notifications
-              </p>
-              <button className="btn btn-sm btn-outline btn-primary w-full text-xs">
-                Configure Settings
-              </button>
-            </div>
-
-            <div className="bg-base-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 border border-base-300">
-              <div className="flex items-center space-x-3 mb-3 sm:mb-4">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-secondary/20 rounded-lg flex items-center justify-center text-secondary text-sm sm:text-base">
-                  📊
-                </div>
-                <h3 className="font-bold text-base-content text-sm sm:text-base">
-                  Analytics
-                </h3>
-              </div>
-              <p className="text-base-content/70 text-xs sm:text-sm mb-3 sm:mb-4">
-                View appointment analytics and insights
-              </p>
-              <button className="btn btn-sm btn-outline btn-primary w-full text-xs">
-                View Analytics
-              </button>
-            </div>
-
-            <div className="bg-base-200 rounded-xl sm:rounded-2xl p-4 sm:p-6 border border-base-300">
-              <div className="flex items-center space-x-3 mb-3 sm:mb-4">
-                <div className="w-8 h-8 sm:w-10 sm:h-10 bg-accent/20 rounded-lg flex items-center justify-center text-accent text-sm sm:text-base">
-                  🔔
-                </div>
-                <h3 className="font-bold text-base-content text-sm sm:text-base">
-                  Notifications
-                </h3>
-              </div>
-              <p className="text-base-content/70 text-xs sm:text-sm mb-3 sm:mb-4">
-                Manage email and SMS notifications
-              </p>
-              <button className="btn btn-sm btn-outline btn-primary w-full text-xs">
-                Notification Settings
-              </button>
-            </div>
-          </div> */}
         </div>
-      </div>
+      )}
     </>
   );
 }

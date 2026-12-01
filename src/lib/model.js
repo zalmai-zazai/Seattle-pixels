@@ -39,6 +39,16 @@ const AppointmentSchema = new mongoose.Schema(
       enum: ["pending", "confirmed", "completed", "cancelled"],
       default: "pending",
     },
+    notes: {
+      type: String,
+      trim: true,
+      maxlength: [2000, "Notes cannot exceed 2000 characters"],
+      default: "",
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
+    },
     appointmentId: {
       type: String,
       unique: true,

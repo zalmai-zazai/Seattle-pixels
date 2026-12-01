@@ -1,427 +1,277 @@
 // lib/emailService.js
 import nodemailer from "nodemailer";
 
-// Gmail configuration
-const emailConfig = {
-  host: "smtp.gmail.com",
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
-  },
-};
+export const SITE_URL = (process.env.SITE_URL || "https://www.seattlepixels.com").replace(/\/$/, "");
+export const DASHBOARD_URL = `${SITE_URL}/appointments`;
+export const BUSINESS_TZ = "America/Los_Angeles";
+const PHONE_DISPLAY = "(206) 670-6888";
+const PHONE_TEL = "+12066706888";
 
-// Create transporter
-const transporter = nodemailer.createTransport(emailConfig);
+// Gmail app passwords are often pasted with spaces ("abcd efgh ijkl mnop").
+const appPassword = () => (process.env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "");
 
-// Verify configuration
-transporter.verify(function (error, success) {
-  if (error) {
-    console.log("❌ Gmail configuration error:", error);
-  } else {
-    console.log("✅ Gmail server is ready to send emails");
+let transporter;
+const getTransporter = () => {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: process.env.GMAIL_USER, pass: appPassword() },
+    });
   }
-});
+  return transporter;
+};
 
-// Email templates
+// ---------- helpers ----------
+export const escapeHtml = (value = "") =>
+  String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+export const formatDate = (date) =>
+  new Date(date).toLocaleString("en-US", {
+    timeZone: BUSINESS_TZ,
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+
+export const formatPhone = (phone = "") => {
+  const d = String(phone).replace(/\D/g, "").slice(-10);
+  return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : phone;
+};
+
+const row = (label, value) => `
+  <tr>
+    <td style="padding:10px 0;color:#64748b;font-size:14px;width:130px;vertical-align:top;">${label}</td>
+    <td style="padding:10px 0;color:#0f172a;font-size:15px;font-weight:600;">${value}</td>
+  </tr>`;
+
+const button = (href, label, primary = true) => `
+  <a href="${href}" style="display:inline-block;margin:4px 6px 4px 0;padding:12px 20px;border-radius:10px;font-size:15px;font-weight:700;text-decoration:none;${
+    primary
+      ? "background:#2563eb;color:#ffffff;"
+      : "background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"
+  }">${label}</a>`;
+
+// Table-based layout so it looks right in Gmail, Outlook and phone mail apps.
+const layout = ({ preheader = "", badge, badgeColor = "#2563eb", title, body }) => `<!DOCTYPE html>
+<html>
+<head><meta name="viewport" content="width=device-width, initial-scale=1"><meta charset="utf-8"></head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(preheader)}</span>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(15,23,42,.08);">
+        <tr>
+          <td style="background:linear-gradient(135deg,#1e40af,#2563eb 55%,#0ea5e9);background-color:#2563eb;padding:28px 28px 24px;">
+            <div style="color:#bfdbfe;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;">Seattle Pixels</div>
+            ${badge ? `<div style="display:inline-block;margin-top:14px;padding:4px 12px;border-radius:999px;background:${badgeColor};color:#fff;font-size:12px;font-weight:700;border:1px solid rgba(255,255,255,.35);">${badge}</div>` : ""}
+            <h1 style="margin:12px 0 0;color:#ffffff;font-size:24px;line-height:1.3;">${title}</h1>
+          </td>
+        </tr>
+        <tr><td style="padding:28px;color:#334155;font-size:15px;line-height:1.6;">${body}</td></tr>
+        <tr>
+          <td style="padding:20px 28px;background:#f8fafc;border-top:1px solid #e2e8f0;color:#64748b;font-size:13px;line-height:1.6;">
+            <strong style="color:#0f172a;">Seattle Pixels</strong> · Custom websites for small businesses<br>
+            <a href="tel:${PHONE_TEL}" style="color:#2563eb;text-decoration:none;">${PHONE_DISPLAY}</a> ·
+            <a href="${SITE_URL}" style="color:#2563eb;text-decoration:none;">seattlepixels.com</a>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+
+// ---------- templates ----------
 export const emailTemplates = {
-  confirmation: (appointment) => ({
-    subject: `Appointment Confirmed - ${appointment.appointmentId} | Seattle Pixels`,
-    html: `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <style>
-          body { font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; }
-          .container { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-          .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
-          .content { padding: 30px; }
-          .appointment-details { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea; }
-          .footer { background: #f1f3f4; padding: 20px; text-align: center; color: #666; font-size: 14px; }
-          .button { display: inline-block; padding: 12px 24px; background: #667eea; color: white; text-decoration: none; border-radius: 5px; margin: 10px 0; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1>🎉 Appointment Confirmed!</h1>
-            <p>Seattle Pixels Web Design Agency</p>
-          </div>
-          <div class="content">
-            <p>Hi <strong>${appointment.name}</strong>,</p>
-            <p>Thank you for booking a consultation with Seattle Pixels! We're excited to discuss your project and help bring your vision to life.</p>
-            
-            <div class="appointment-details">
-              <h3 style="margin-top: 0; color: #667eea;">Appointment Details</h3>
-              <p><strong>Appointment ID:</strong> ${
-                appointment.appointmentId
-              }</p>
-              <p><strong>Date & Time:</strong> ${new Date(
-                appointment.date,
-              ).toLocaleString("en-US", {
-                weekday: "long",
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZoneName: "short",
-              })}</p>
-              <p><strong>Consultation Type:</strong> Free Website Strategy Session</p>
-              <p><strong>Duration:</strong> 30 minutes</p>
-            </div>
+  // To you, when someone books on the website
+  adminNotification: (a) => {
+    const phone = formatPhone(a.phone);
+    const digits = String(a.phone || "").replace(/\D/g, "");
+    return {
+      subject: `New booking: ${a.name} · ${new Date(a.date).toLocaleString("en-US", {
+        timeZone: BUSINESS_TZ,
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })}`,
+      html: layout({
+        preheader: `${a.name} booked a free consultation. Confirm it in your dashboard.`,
+        badge: "NEW · WAITING FOR YOU",
+        badgeColor: "#f59e0b",
+        title: `${escapeHtml(a.name)} booked a consultation`,
+        body: `
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e2e8f0;margin-bottom:18px;">
+            ${row("When", escapeHtml(formatDate(a.date)))}
+            ${row("Phone", `<a href="tel:${digits}" style="color:#2563eb;text-decoration:none;">${escapeHtml(phone)}</a>`)}
+            ${row("Email", `<a href="mailto:${escapeHtml(a.email)}" style="color:#2563eb;text-decoration:none;">${escapeHtml(a.email)}</a>`)}
+            ${row("Booking ID", escapeHtml(a.appointmentId || "-"))}
+          </table>
+          <div style="font-size:13px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;">Project details</div>
+          <div style="margin:8px 0 22px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;white-space:pre-wrap;color:#0f172a;">${escapeHtml(a.message || "No details provided")}</div>
+          ${button(DASHBOARD_URL, "Open dashboard to confirm")}
+          ${digits ? button(`tel:${digits}`, "Call", false) : ""}
+          ${digits ? button(`sms:${digits}`, "Text", false) : ""}
+          <p style="margin:18px 0 0;font-size:13px;color:#94a3b8;">Tip: call or text within 5 minutes. Fast replies win more clients.</p>`,
+      }),
+      text: `NEW BOOKING: ${a.name}
 
-            <h4>What to Expect:</h4>
-            <ul>
-              <li>📋 Review your project requirements and goals</li>
-              <li>💡 Discuss design preferences and technical needs</li>
-              <li>⏱️ Timeline and project roadmap</li>
-              <li>💰 Investment and package options</li>
-              <li>❓ Q&A session - all your questions answered</li>
-            </ul>
+When: ${formatDate(a.date)}
+Phone: ${phone}
+Email: ${a.email}
+Booking ID: ${a.appointmentId || "-"}
 
-            <div style="background: #e8f4fd; padding: 15px; border-radius: 5px; margin: 20px 0;">
-              <h4 style="color: #1976d2; margin-top: 0;">📍 Meeting Details</h4>
-              <p><strong>Location:</strong> Google Meet (Link will be sent 1 hour before appointment)</p>
-              <p><strong>Preparation:</strong> No preparation needed - just bring your ideas!</p>
-            </div>
+Project details:
+${a.message || "No details provided"}
 
-            <p><strong>Need to reschedule?</strong><br>
-            Please reply to this email at least 24 hours before your appointment, and we'll help you find a new time.</p>
+Confirm it here: ${DASHBOARD_URL}`,
+    };
+  },
 
-            <p>We look forward to helping you build an amazing online presence!</p>
-            
-            <p>Best regards,<br>
-            <strong>The Seattle Pixels Team</strong></p>
-          </div>
-          <div class="footer">
-            <p><strong>Seattle Pixels Web Design Agency</strong><br>
-            📍 Seattle, WA<br>
-            📧 pixelsSeattle@gmail.com<br>
-            🌐 www.seattlepixels.com</p>
-            <p style="font-size: 12px; color: #999; margin-top: 15px;">
-              This email was sent to ${
-                appointment.email
-              } regarding your scheduled consultation.
-            </p>
-          </div>
-        </div>
-      </body>
-      </html>
-    `,
-    text: `APPOINTMENT CONFIRMED - ${appointment.appointmentId}
+  // To the client, right after they book (so they know it went through)
+  clientReceived: (a) => ({
+    subject: `We got your request, ${String(a.name || "").split(" ")[0]}! | Seattle Pixels`,
+    html: layout({
+      preheader: "Thanks for booking. We'll confirm your time shortly.",
+      badge: "REQUEST RECEIVED",
+      title: `Thanks, ${escapeHtml(String(a.name || "").split(" ")[0])}! We got your request.`,
+      body: `
+        <p style="margin:0 0 16px;">Thanks for booking a free website consultation with Seattle Pixels. We'll review your request and send a confirmation shortly, usually within a few hours.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eff6ff;border-radius:12px;padding:6px 18px;margin:0 0 18px;">
+          ${row("Requested time", escapeHtml(formatDate(a.date)))}
+          ${row("Booking ID", escapeHtml(a.appointmentId || "-"))}
+        </table>
+        <p style="margin:0 0 6px;font-weight:700;color:#0f172a;">What happens next</p>
+        <ol style="margin:0 0 18px;padding-left:20px;">
+          <li>We confirm your time by email.</li>
+          <li>We have a short, friendly call about your business.</li>
+          <li>You get a clear quote. No pressure, no obligation.</li>
+        </ol>
+        <p style="margin:0 0 18px;">Need to change something? Just reply to this email or call us.</p>
+        ${button(`tel:${PHONE_TEL}`, `Call ${PHONE_DISPLAY}`, false)}`,
+    }),
+    text: `Thanks, ${a.name}! We got your request.
 
-Hi ${appointment.name},
+Requested time: ${formatDate(a.date)}
+Booking ID: ${a.appointmentId || "-"}
 
-Thank you for booking a consultation with Seattle Pixels! We're excited to discuss your project and help bring your vision to life.
+We'll confirm your time by email shortly. Need to change something? Reply to this email or call ${PHONE_DISPLAY}.
 
-APPOINTMENT DETAILS:
-- Appointment ID: ${appointment.appointmentId}
-- Date & Time: ${new Date(appointment.date).toLocaleString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZoneName: "short",
-    })}
-- Consultation Type: Free Website Strategy Session
-- Duration: 30 minutes
-
-WHAT TO EXPECT:
-• Review your project requirements and goals
-• Discuss design preferences and technical needs
-• Timeline and project roadmap
-• Investment and package options
-• Q&A session - all your questions answered
-
-MEETING DETAILS:
-- Location: virtual, Zoom or Mircosoft 
-- Preparation: Please have your laptop and wifi ready 
-
-NEED TO RESCHEDULE?
-Please reply to this email at least 24 hours before your appointment.
-
-We look forward to helping you build an amazing online presence!
-
-Best regards,
-The Seattle Pixels Team
-
----
-Seattle Pixels Web Design Agency
-Seattle, WA
-contact@seattlepixels.com
-www.seattlepixels.com`,
+Seattle Pixels · ${SITE_URL}`,
   }),
 
-  cancellation: (appointment, reason) => ({
-    subject: `Appointment Cancelled - ${appointment.appointmentId} | Seattle Pixels`,
-    html: `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <style>
-          body { font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; }
-          .container { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-          .header { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%); color: white; padding: 30px; text-align: center; }
-          .content { padding: 30px; }
-          .appointment-details { background: #fff3f3; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #ff6b6b; }
-          .footer { background: #f1f3f4; padding: 20px; text-align: center; color: #666; font-size: 14px; }
-          .reschedule { background: #e8f4fd; padding: 15px; border-radius: 5px; margin: 20px 0; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1>❌ Appointment Cancelled</h1>
-            <p>Seattle Pixels Web Design Agency</p>
-          </div>
-          <div class="content">
-            <p>Hi <strong>${appointment.name}</strong>,</p>
-            <p>Your appointment with Seattle Pixels has been cancelled.</p>
-            
-            <div class="appointment-details">
-              <h3 style="margin-top: 0; color: #ff6b6b;">Cancelled Appointment</h3>
-              <p><strong>Appointment ID:</strong> ${
-                appointment.appointmentId
-              }</p>
-              <p><strong>Original Date & Time:</strong> ${new Date(
-                appointment.date,
-              ).toLocaleString("en-US", {
-                weekday: "long",
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZoneName: "short",
-              })}</p>
-              ${reason ? `<p><strong>Reason:</strong> ${reason}</p>` : ""}
-            </div>
-
-            <div class="reschedule">
-              <h4 style="color: #1976d2; margin-top: 0;">🔁 Want to Reschedule?</h4>
-              <p>We'd still love to help with your project! You can:</p>
-              <ul>
-                <li>Reply to this email to schedule a new appointment</li>
-                <li>Visit our website to book a new time</li>
-                <li>Call us directly to discuss your project</li>
-              </ul>
-            </div>
-
-            <p>Thank you for considering Seattle Pixels. We hope to work with you in the future!</p>
-            
-            <p>Best regards,<br>
-            <strong>The Seattle Pixels Team</strong></p>
-          </div>
-          <div class="footer">
-            <p><strong>Seattle Pixels Web Design Agency</strong><br>
-            📍 Seattle, WA<br>
-            📧 pixelsSeattle@gmail.com<br>
-            🌐 www.seattlepixels.com</p>
-          </div>
-        </div>
-      </body>
-      </html>
-    `,
-    text: `APPOINTMENT CANCELLED - ${appointment.appointmentId}
-
-Hi ${appointment.name},
-
-Your appointment with Seattle Pixels has been cancelled.
-
-CANCELLED APPOINTMENT:
-- Appointment ID: ${appointment.appointmentId}
-- Original Date & Time: ${new Date(appointment.date).toLocaleString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
+  // To the client, when you press Confirm
+  confirmation: (a) => ({
+    subject: `Confirmed: your consultation on ${new Date(a.date).toLocaleDateString("en-US", {
+      timeZone: BUSINESS_TZ,
+      month: "short",
       day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZoneName: "short",
-    })}
-${reason ? `- Reason: ${reason}\n` : ""}
+    })} | Seattle Pixels`,
+    html: layout({
+      preheader: `You're booked for ${formatDate(a.date)}.`,
+      badge: "CONFIRMED",
+      badgeColor: "#10b981",
+      title: "Your consultation is confirmed",
+      body: `
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(a.name)}, you're all set. We're looking forward to talking about your website.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eff6ff;border-radius:12px;padding:6px 18px;margin:0 0 18px;">
+          ${row("Date & time", escapeHtml(formatDate(a.date)))}
+          ${row("Length", "About 30 minutes")}
+          ${row("Booking ID", escapeHtml(a.appointmentId || "-"))}
+        </table>
+        <p style="margin:0 0 6px;font-weight:700;color:#0f172a;">What we'll cover</p>
+        <ul style="margin:0 0 18px;padding-left:20px;">
+          <li>Your business, goals and customers</li>
+          <li>Design ideas and the pages you need</li>
+          <li>Timeline and a clear price</li>
+        </ul>
+        <p style="margin:0 0 18px;">No preparation needed. Just bring your ideas! Need to reschedule? Reply to this email or call us.</p>
+        ${button(`tel:${PHONE_TEL}`, `Call ${PHONE_DISPLAY}`, false)}`,
+    }),
+    text: `Your consultation is confirmed!
 
-WANT TO RESCHEDULE?
-We'd still love to help with your project! You can:
-• Reply to this email to schedule a new appointment
-• Visit our website to book a new time
-• Call us directly to discuss your project
+Hi ${a.name},
+Date & time: ${formatDate(a.date)}
+Length: about 30 minutes
+Booking ID: ${a.appointmentId || "-"}
 
-Thank you for considering Seattle Pixels. We hope to work with you in the future!
+Need to reschedule? Reply to this email or call ${PHONE_DISPLAY}.
 
-Best regards,
-The Seattle Pixels Team
-
----
-Seattle Pixels Web Design Agency
-Seattle, WA
-pixeslSeattle@gmail.com
-www.seattlepixels.com`,
+Seattle Pixels · ${SITE_URL}`,
   }),
 
-  // NEW: Admin notification when someone books an appointment
-  adminNotification: (appointment) => ({
-    subject: `📅 New Appointment Request from ${appointment.name}`,
-    html: `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <style>
-          body { font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9; }
-          .container { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-          .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; }
-          .content { padding: 30px; }
-          .details { background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea; }
-          .action-button { display: inline-block; padding: 12px 24px; background: #667eea; color: white; text-decoration: none; border-radius: 5px; margin: 10px 0; }
-          .footer { background: #f1f3f4; padding: 20px; text-align: center; color: #666; font-size: 14px; }
-          .status-badge { background: #ff9800; color: white; padding: 4px 12px; border-radius: 20px; display: inline-block; font-size: 14px; }
-        </style>
-      </head>
-      <body>
-        <div class="container">
-          <div class="header">
-            <h1>📅 New Appointment Request!</h1>
-            <p>Seattle Pixels Web Design Agency</p>
-          </div>
-          <div class="content">
-            <p><strong>A new appointment has been requested and needs your review!</strong></p>
-            
-            <div style="text-align: center; margin: 10px 0;">
-              <span class="status-badge">⏰ PENDING REVIEW</span>
-            </div>
+  // To the client, when you cancel
+  cancellation: (a) => ({
+    subject: `Your consultation was cancelled | Seattle Pixels`,
+    html: layout({
+      preheader: "Your consultation has been cancelled. Book a new time anytime.",
+      badge: "CANCELLED",
+      badgeColor: "#64748b",
+      title: "Your consultation was cancelled",
+      body: `
+        <p style="margin:0 0 16px;">Hi ${escapeHtml(a.name)}, your consultation for <strong>${escapeHtml(formatDate(a.date))}</strong> has been cancelled.</p>
+        ${a.reason ? `<p style="margin:0 0 16px;padding:12px 16px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0;"><strong>Note:</strong> ${escapeHtml(a.reason)}</p>` : ""}
+        <p style="margin:0 0 18px;">We'd still love to help with your website. Pick a new time whenever it suits you.</p>
+        ${button(`${SITE_URL}/contact-us`, "Book a new time")}
+        ${button(`tel:${PHONE_TEL}`, "Call us", false)}`,
+    }),
+    text: `Your consultation was cancelled.
 
-            <div class="details">
-              <h3 style="margin-top: 0; color: #667eea;">Client Details</h3>
-              <p><strong>Name:</strong> ${appointment.name}</p>
-              <p><strong>Email:</strong> ${appointment.email}</p>
-              <p><strong>Phone:</strong> ${appointment.phone}</p>
-              <p><strong>Date & Time:</strong> ${new Date(
-                appointment.date,
-              ).toLocaleString("en-US", {
-                weekday: "long",
-                year: "numeric",
-                month: "long",
-                day: "numeric",
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZoneName: "short",
-              })}</p>
-              <p><strong>Consultation Type:</strong> Free Website Strategy Session</p>
-              <p><strong>Appointment ID:</strong> ${appointment.appointmentId}</p>
-              <p><strong>Project Details:</strong></p>
-              <p style="background: white; padding: 10px; border-radius: 5px; border: 1px solid #e0e0e0;">${
-                appointment.message || "No details provided"
-              }</p>
-            </div>
-
-            <div style="background: #e8f4fd; padding: 15px; border-radius: 5px; margin: 20px 0;">
-              <h4 style="color: #1976d2; margin-top: 0;">📋 Next Steps</h4>
-              <ol style="margin: 10px 0; padding-left: 20px;">
-                <li>Login to your admin dashboard</li>
-                <li>Review this appointment request</li>
-                <li>Confirm or cancel the appointment</li>
-                <li>The client will receive email confirmation</li>
-              </ol>
-            </div>
-
-            <div style="text-align: center; margin: 20px 0;">
-              <a href="http://localhost:3000/admin/appointments" class="action-button">
-                📋 View in Dashboard
-              </a>
-            </div>
-
-            <p style="font-size: 14px; color: #666; margin-top: 20px;">
-              <strong>⚠️ Note:</strong> This is an automated notification. No action required in this email. Please login to the dashboard to manage appointments.
-            </p>
-            
-            <p>Best regards,<br>
-            <strong>Seattle Pixels System</strong></p>
-          </div>
-          <div class="footer">
-            <p><strong>Seattle Pixels Web Design Agency</strong><br>
-            📍 Seattle, WA<br>
-            📧 pixelsSeattle@gmail.com<br>
-            🌐 www.seattlepixels.com</p>
-            <p style="font-size: 12px; color: #999; margin-top: 15px;">
-              This is an automated notification sent to the admin.
-            </p>
-          </div>
-        </div>
-      </body>
-      </html>
-    `,
-    text: `📅 NEW APPOINTMENT REQUEST
-
-A new appointment has been requested and needs your review!
-
-Status: ⏰ PENDING REVIEW
-
-Client Details:
-- Name: ${appointment.name}
-- Email: ${appointment.email}
-- Phone: ${appointment.phone}
-- Date & Time: ${new Date(appointment.date).toLocaleString("en-US", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZoneName: "short",
-    })}
-- Consultation Type: Free Website Strategy Session
-- Appointment ID: ${appointment.appointmentId}
-
-Project Details:
-${appointment.message || "No details provided"}
-
-Next Steps:
-1. Login to admin dashboard
-2. Review the appointment
-3. Confirm or cancel
-4. Client receives confirmation
-
-View in Dashboard: https://www.Seattlepixels.com/appointments
-
-⚠️ Note: This is an automated notification. Please login to the dashboard to manage appointments.
-
-Best regards,
-Seattle Pixels System
-
----
-Seattle Pixels Web Design Agency
-Seattle, WA
-pixelsSeattle@gmail.com
-www.seattlepixels.com`,
+Hi ${a.name}, your consultation for ${formatDate(a.date)} has been cancelled.
+${a.reason ? `Note: ${a.reason}\n` : ""}
+Book a new time: ${SITE_URL}/contact-us or call ${PHONE_DISPLAY}.`,
   }),
 };
 
-// Send email function
+// ---------- send ----------
+export const emailConfigured = () =>
+  Boolean(process.env.GMAIL_USER && appPassword());
+
+/**
+ * Sends an email. Never throws: returns { success, messageId?, error? }
+ * so one failed email never breaks a booking.
+ */
 export const sendEmail = async (to, template, data) => {
+  if (!emailConfigured()) {
+    const error = "Email is not set up: GMAIL_USER and/or GMAIL_APP_PASSWORD are missing on the server.";
+    console.error("❌", error);
+    return { success: false, error };
+  }
+  if (!to) {
+    const error = "No recipient address (is ADMIN_EMAIL set on the server?).";
+    console.error("❌", error);
+    return { success: false, error };
+  }
+
   try {
-    const emailContent = template(data);
-
-    const mailOptions = {
-      from: `"Seattle Pixels" <${process.env.GMAIL_USER}>`, // Same email as sender
-      to: to,
-      subject: emailContent.subject,
-      html: emailContent.html,
-      text: emailContent.text,
-      replyTo: process.env.GMAIL_USER, // Same email for replies
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    console.log("✅ Email sent successfully:", info.messageId);
-    console.log("📧 From:", process.env.GMAIL_USER);
-    console.log("📧 To:", to);
-
+    const content = template(data);
+    const info = await getTransporter().sendMail({
+      from: `"Seattle Pixels" <${process.env.GMAIL_USER}>`,
+      to,
+      subject: content.subject,
+      html: content.html,
+      text: content.text,
+      replyTo: data?.replyTo || process.env.BUSINESS_EMAIL || process.env.GMAIL_USER,
+    });
+    console.log("✅ Email sent:", info.messageId, "→", to);
     return { success: true, messageId: info.messageId };
   } catch (error) {
-    console.error("❌ Error sending email:", error);
-    return { success: false, error: error.message };
+    let message = error.message;
+    if (error.code === "EAUTH" || /535|Username and Password not accepted/i.test(message)) {
+      message =
+        "Gmail rejected the login. Create a new Google App Password for GMAIL_USER and update GMAIL_APP_PASSWORD on Vercel.";
+    }
+    console.error("❌ Email failed:", error.code || "", error.message);
+    return { success: false, error: message };
   }
 };
